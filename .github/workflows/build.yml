@@ -1,0 +1,26 @@
+name: build
+on: [workflow_dispatch, push]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm install
+      - run: npx tauri build
+      - uses: actions/upload-artifact@v4
+        with: {name: tlock-windows, path: src-tauri/target/release/bundle/}
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - run: npm install && npx cap add android && npx cap sync android
+      - run: cd android && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: tlock-android-apk, path: android/app/build/outputs/apk/debug/*.apk}
