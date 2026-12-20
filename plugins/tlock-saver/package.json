@@ -1,0 +1,1 @@
+{"capacitor":{"android":{"src":"android"}},"description":"Save files via Android SAF picker or MediaStore Downloads","main":"index.js","name":"capacitor-tlock-saver","version":"0.1.0"}

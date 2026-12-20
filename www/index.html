@@ -557,6 +557,7 @@ function extractZipEntry(blob, entry){
 var encFiles = [], decFile = null, busy = false, previewUrl = null, currentZip = null;
 var canSavePicker = typeof window.showSaveFilePicker === "function";
 var canDirPicker = typeof window.showDirectoryPicker === "function";
+var isNative = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 
 function switchTab(which){
   var isEnc = which === "enc";
@@ -631,7 +632,7 @@ function renderEncList(){
     if(item.blob){
       action = document.createElement("button");
       action.className = "dl"; action.type = "button";
-      action.textContent = canSavePicker ? "选择位置保存" : "下载加密文件";
+      action.textContent = isNative ? "保存…" : canSavePicker ? "选择位置保存" : "下载加密文件";
       action.addEventListener("click", function(){
         saveBlob(function(){ return item.blob; }, item.downloadName, "msg-enc");
       });
@@ -785,8 +786,82 @@ function fallbackDownload(blob, name){
   a.remove();
   setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
 }
+/* 安卓原生保存：WebView 里没有 File System Access API，a.download 也不生效。
+   两个选项：1) 保存到下载文件夹（安卓不让应用知道原文件所在文件夹，这是最接近的固定位置，
+   同名自动改名不覆盖）；2) 自选文件夹（系统文件界面 SAF 选位置）。 */
+function blobToBase64Chunk(blob){
+  return blob.arrayBuffer().then(function(buf){
+    var bytes = new Uint8Array(buf), bin = "";
+    for(var i = 0; i < bytes.length; i += 32768){
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+    }
+    return btoa(bin);
+  });
+}
+function nativeSave(getBlob, suggestedName, msgId, mode){
+  var FS = Capacitor.Plugins.Filesystem, Saver = Capacitor.Plugins.TlockSaver;
+  if(!FS || !Saver){
+    showMsg(msgId, "保存插件没加载成功，重启应用再试。", "err");
+    return;
+  }
+  var tmpPath = "tlock-tmp-" + Date.now() + ".bin";
+  var cleanup = function(){ return FS.deleteFile({ path:tmpPath, directory:"CACHE" }).catch(function(){}); };
+  Promise.resolve().then(getBlob).then(function(blob){
+    var chain = Promise.resolve(), first = true;
+    for(var off = 0; off < Math.max(blob.size, 1); off += 3 * 1024 * 1024){
+      (function(slice, isFirst){
+        chain = chain.then(function(){ return blobToBase64Chunk(slice); }).then(function(b64){
+          return isFirst
+            ? FS.writeFile({ path:tmpPath, directory:"CACHE", data:b64 })
+            : FS.appendFile({ path:tmpPath, directory:"CACHE", data:b64 });
+        });
+      })(blob.slice(off, off + 3 * 1024 * 1024), first);
+      first = false;
+    }
+    return chain.then(function(){
+      return FS.getUri({ path:tmpPath, directory:"CACHE" });
+    }).then(function(res){
+      var opts = { sourcePath:res.uri, fileName:suggestedName, mimeType:blob.type || "" };
+      return mode === "pick" ? Saver.saveAs(opts) : Saver.saveToDownloads(opts);
+    });
+  }).then(function(ret){
+    cleanup();
+    showMsg(msgId, mode === "pick"
+      ? "已保存到你选的位置：" + (ret.name || suggestedName) + " ✓"
+      : "已保存到下载文件夹：" + (ret.path || ret.name || suggestedName) + " ✓", "good");
+  }).catch(function(err){
+    cleanup();
+    if(err && /cancel/i.test(err.message || "")) return;
+    showMsg(msgId, "保存失败：" + ((err && err.message) || err) + "。换个位置再试。", "err");
+  });
+}
+function nativeSaveChooser(getBlob, suggestedName, msgId){
+  var old = document.getElementById("save-chooser");
+  if(old) old.remove();
+  var box = document.createElement("div");
+  box.id = "save-chooser";
+  box.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:99;padding:20px";
+  box.innerHTML =
+    '<div style="background:#fff;border-radius:16px;padding:20px;max-width:360px;width:100%;color:#222">' +
+    '<div style="font-weight:700;margin-bottom:6px">保存到哪里？</div>' +
+    '<div style="font-size:13px;color:#666;margin-bottom:14px">' + suggestedName +
+    '<br>安卓不让应用知道原文件所在的文件夹，所以「原来位置」存到下载文件夹，同名不覆盖。</div>' +
+    '<button id="sc-downloads" style="display:block;width:100%;padding:12px;margin-bottom:10px;border:0;border-radius:10px;background:#f97316;color:#fff;font-size:15px">保存到下载文件夹</button>' +
+    '<button id="sc-pick" style="display:block;width:100%;padding:12px;margin-bottom:10px;border:1px solid #ddd;border-radius:10px;background:#fff;font-size:15px">自选文件夹…</button>' +
+    '<button id="sc-cancel" style="display:block;width:100%;padding:10px;border:0;background:none;color:#888">取消</button></div>';
+  document.body.appendChild(box);
+  box.querySelector("#sc-downloads").addEventListener("click", function(){
+    box.remove(); nativeSave(getBlob, suggestedName, msgId, "downloads");
+  });
+  box.querySelector("#sc-pick").addEventListener("click", function(){
+    box.remove(); nativeSave(getBlob, suggestedName, msgId, "pick");
+  });
+  box.querySelector("#sc-cancel").addEventListener("click", function(){ box.remove(); });
+  box.addEventListener("click", function(e){ if(e.target === box) box.remove(); });
+}
 /* getBlob: 返回 Blob 或 Promise<Blob>。选择器在点击当下立即打开，避免失去用户手势 */
 function saveBlob(getBlob, suggestedName, msgId){
+  if(isNative){ nativeSaveChooser(getBlob, suggestedName, msgId); return; }
   if(!canSavePicker){
     Promise.resolve().then(getBlob).then(function(blob){
       fallbackDownload(blob, suggestedName);
@@ -935,6 +1010,10 @@ $("btn-dec").addEventListener("click", function(){
 $("btn-restore-folder").addEventListener("click", function(){
   if(!currentZip || busy) return;
   var zip = currentZip, btn = this;
+  if(isNative){
+    saveBlob(function(){ return zip.blob; }, zip.zipName, "msg-dec");
+    return;
+  }
   if(!canDirPicker){
     fallbackDownload(zip.blob, zip.zipName);
     showMsg("msg-dec", "此浏览器不支持自选目标目录，已下载压缩包，解压到你想要的位置即可（用 Chrome / Edge 打开可直接还原到自选目录）。", "err");
@@ -1036,14 +1115,17 @@ function showPreview(blob, meta){
   out.innerHTML = "";
   var saveBtn = document.createElement("button");
   saveBtn.className = "dl"; saveBtn.type = "button";
-  saveBtn.textContent = canSavePicker
+  saveBtn.textContent = isNative ? "保存…"
+    : canSavePicker
     ? (isZip ? "选择位置保存压缩包" : "选择位置保存")
     : (isZip ? "下载压缩包" : "下载原文件");
   saveBtn.addEventListener("click", function(){
     saveBlob(function(){ return blob; }, meta.name, "msg-dec");
   });
   out.appendChild(row(meta.name, fmt(meta.size), extOf(meta.name), saveBtn));
-  $("save-hint-dec").textContent = canSavePicker
+  $("save-hint-dec").textContent = isNative
+    ? "点保存可存到下载文件夹，或自选文件夹。"
+    : canSavePicker
     ? "点保存按钮可自选存放位置和文件名。"
     : "此浏览器不支持自选保存位置，将下载到默认下载文件夹（用 Chrome / Edge 打开可自选）。";
   $("preview").classList.add("on");
@@ -1056,14 +1138,16 @@ function showPreview(blob, meta){
     parseZipEntries(blob).then(function(entries){
       if(!entries.length) return;
       currentZip = { blob:blob, entries:entries, zipName:meta.name };
-      $("zip-hint").textContent = canDirPicker
+      $("zip-hint").textContent = isNative
+        ? "点「保存…」把压缩包存到下载文件夹或自选文件夹，再解压还原；也可单独保存里面的文件。"
+        : canDirPicker
         ? "点「还原到自选文件夹」选个目录，整个文件夹会原样写进去（同名文件会被覆盖）。"
         : "此浏览器不支持自选目标目录（用 Chrome / Edge 打开可以），可先保存压缩包，再解压到你想要的位置。";
       $("zip-head").textContent = "文件夹里有 " + entries.length + " 个文件：";
       entries.forEach(function(entry){
         var btn = document.createElement("button");
         btn.className = "dl"; btn.type = "button";
-        btn.textContent = canSavePicker ? "保存…" : "下载";
+        btn.textContent = (isNative || canSavePicker) ? "保存…" : "下载";
         btn.addEventListener("click", function(){
           saveBlob(function(){ return extractZipEntry(blob, entry); },
                    entry.name.split("/").pop() || "file", "msg-dec");
@@ -1078,7 +1162,9 @@ function showPreview(blob, meta){
 if(!window.crypto || !crypto.subtle){
   showMsg("msg-enc", "这个浏览器不支持加密功能，换 Chrome / Edge / Safari 最新版打开。", "err");
 }
-$("save-hint-enc").textContent = canSavePicker
+$("save-hint-enc").textContent = isNative
+  ? "加密完成后点「保存…」，可存到下载文件夹，或自选文件夹。"
+  : canSavePicker
   ? "加密完成后点「选择位置保存」，可自选存放位置和文件名。"
   : "此浏览器不支持自选保存位置，加密文件将下载到默认下载文件夹（用 Chrome / Edge 打开可自选）。";
 $("save-hint-enc").style.display = "none";

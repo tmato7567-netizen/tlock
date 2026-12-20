@@ -14,5 +14,9 @@
     "@capacitor/core": "^6",
     "@capacitor/android": "^6",
     "@capacitor/ios": "^6"
+  },
+  "dependencies": {
+    "@capacitor/filesystem": "^6",
+    "capacitor-tlock-saver": "file:plugins/tlock-saver"
   }
 }
