@@ -18,12 +18,22 @@
   "bundle": {
     "active": true,
     "targets": [
-      
       "nsis"
     ],
     "icon": [
       "icon.ico",
       "icon.png"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "template": "./windows/installer.nsi",
+        "installMode": "currentUser",
+        "languages": [
+          "SimpChinese",
+          "English"
+        ],
+        "displayLanguageSelector": false
+      }
+    }
   }
 }
