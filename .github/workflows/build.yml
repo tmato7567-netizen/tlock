@@ -1,17 +1,34 @@
 name: build
 on: [workflow_dispatch, push]
+permissions:
+  contents: write
 jobs:
   windows:
+    strategy:
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            arch: x64
+          - target: i686-pc-windows-msvc
+            arch: x86
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 20}
       - uses: dtolnay/rust-toolchain@stable
+        with: {targets: "${{ matrix.target }}"}
       - run: npm install
-      - run: npx tauri build
+      - run: npx tauri build --target ${{ matrix.target }}
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item "src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe" "dist/TLock-Windows-${{ matrix.arch }}-setup.exe"
+          Copy-Item "src-tauri/target/${{ matrix.target }}/release/tlock.exe" "dist/TLock.exe"
+          Compress-Archive -Path dist/TLock.exe -DestinationPath "dist/TLock-Windows-${{ matrix.arch }}.zip"
+          Remove-Item dist/TLock.exe
       - uses: actions/upload-artifact@v4
-        with: {name: tlock-windows, path: src-tauri/target/release/bundle/}
+        with: {name: "tlock-windows-${{ matrix.arch }}", path: dist/}
   android:
     runs-on: ubuntu-latest
     steps:
@@ -22,5 +39,20 @@ jobs:
         with: {distribution: temurin, java-version: 17}
       - run: npm install && npx cap add android && npx cap sync android
       - run: cd android && ./gradlew assembleDebug
+      - run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/*.apk dist/TLock-Android.apk
+          cd dist && zip TLock-Android.zip TLock-Android.apk
       - uses: actions/upload-artifact@v4
-        with: {name: tlock-android-apk, path: android/app/build/outputs/apk/debug/*.apk}
+        with: {name: tlock-android, path: dist/}
+  release:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: dist, merge-multiple: true}
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0
+          name: TLock v0.1.0
+          files: dist/*
