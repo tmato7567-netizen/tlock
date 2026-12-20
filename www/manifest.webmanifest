@@ -1,0 +1,9 @@
+{
+  "name": "TLock 文件加密器",
+  "short_name": "TLock",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#f97316",
+  "icons": []
+}
