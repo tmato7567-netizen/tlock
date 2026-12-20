@@ -21,6 +21,9 @@
       "msi",
       "nsis"
     ],
-    "icon": []
+    "icon": [
+      "icon.ico",
+      "icon.png"
+    ]
   }
 }
