@@ -1067,14 +1067,17 @@ $("btn-dec").addEventListener("click", function(){
   }).then(function(result){
     busy = false; hideProgress("prog-dec"); validateDec();
     showMsg("msg-dec", "密码正确，解密成功 ✓", "good");
+    showSaveToast(true, "解密成功 ✓", "已解密：" + result.meta.name + "，点下面保存到你想要的位置");
     showPreview(result.blob, result.meta);
   }).catch(function(err){
     busy = false; hideProgress("prog-dec"); validateDec();
     if(err && err.message === "not-tlock"){
       showMsg("msg-dec", "这个文件不是 .tlock 加密文件，选错文件了。", "err");
+      showSaveToast(false, "解密失败", "这个文件不是 .tlock 加密文件，选错文件了");
     } else {
       /* 不区分密码错误与文件损坏，避免泄露任何信息 */
       showMsg("msg-dec", "解密失败：密码不对，或文件已损坏。检查一下大小写和输入法，再试一次。", "err");
+      showSaveToast(false, "解密失败", "密码不对，或文件已损坏。检查大小写和输入法，再试一次");
     }
   });
 });
