@@ -141,6 +141,34 @@ label.flabel{display:block;font-weight:700;font-size:14.5px;margin:20px 0 8px}
 .note b{display:block;margin-bottom:2px}
 .note span{color:var(--muted)}
 .note .danger{color:var(--bad);font-weight:700}
+/* 保存成功/失败居中椭圆弹窗（Windows / 安卓共用） */
+.save-toast{
+  position:fixed;left:50%;top:50%;z-index:1000;cursor:pointer;
+  transform:translate(-50%,-50%) scale(.92);opacity:0;pointer-events:none;
+  display:flex;align-items:center;gap:14px;
+  max-width:min(92vw,560px);padding:20px 30px 20px 22px;border-radius:999px;
+  background:var(--panel);color:var(--ink);border:2px solid var(--ok);
+  box-shadow:0 18px 60px rgba(0,0,0,.35);
+  transition:opacity .18s ease,transform .18s ease;
+}
+.save-toast.on{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto}
+.save-toast.err{border-color:var(--bad)}
+.save-toast .st-icon{
+  flex:0 0 auto;width:52px;height:52px;border-radius:50%;
+  display:grid;place-items:center;background:var(--ok);color:#fff;
+  font-size:30px;font-weight:900;line-height:1;
+}
+.save-toast.err .st-icon{background:var(--bad)}
+.save-toast .st-title{font-size:24px;font-weight:900;line-height:1.25;white-space:nowrap}
+.save-toast .st-detail{
+  font-size:14px;color:var(--muted);line-height:1.5;margin-top:3px;
+  word-break:break-all;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+}
+@media (max-width:560px){
+  .save-toast{padding:16px 24px 16px 18px;gap:12px}
+  .save-toast .st-icon{width:44px;height:44px;font-size:25px}
+  .save-toast .st-title{font-size:21px}
+}
 @media (max-width:560px){
   h1{font-size:24px}
   .card{padding:16px}
@@ -776,6 +804,40 @@ function showMsg(id, text, kind){
 }
 function hideMsg(id){ $(id).className = "msg"; }
 
+/* 居中椭圆弹窗：保存成功/失败都跳，一目了然；点一下消失，成功 3.5 秒、失败 6 秒自动消失 */
+var saveToastTimer = null;
+function showSaveToast(ok, title, detail){
+  var old = document.getElementById("save-toast");
+  if(old) old.remove();
+  if(saveToastTimer) clearTimeout(saveToastTimer);
+  var toast = document.createElement("div");
+  toast.id = "save-toast";
+  toast.className = "save-toast" + (ok ? "" : " err");
+  toast.setAttribute("role", ok ? "status" : "alert");
+  var icon = document.createElement("div");
+  icon.className = "st-icon"; icon.textContent = ok ? "✓" : "!";
+  var body = document.createElement("div");
+  var titleEl = document.createElement("div");
+  titleEl.className = "st-title"; titleEl.textContent = title;
+  body.appendChild(titleEl);
+  if(detail){
+    var detailEl = document.createElement("div");
+    detailEl.className = "st-detail"; detailEl.textContent = detail;
+    body.appendChild(detailEl);
+  }
+  toast.appendChild(icon); toast.appendChild(body);
+  toast.addEventListener("click", function(){ toast.remove(); });
+  document.body.appendChild(toast);
+  /* 下一帧加 .on 触发弹出动画 */
+  requestAnimationFrame(function(){
+    requestAnimationFrame(function(){ toast.classList.add("on"); });
+  });
+  saveToastTimer = setTimeout(function(){
+    toast.classList.remove("on");
+    setTimeout(function(){ toast.remove(); }, 220);
+  }, ok ? 3500 : 6000);
+}
+
 /* 自选保存位置（File System Access API）；不支持或被浏览器拦下时回退普通下载 */
 function fallbackDownload(blob, name){
   var url = URL.createObjectURL(blob);
@@ -802,6 +864,7 @@ function nativeSave(getBlob, suggestedName, msgId, mode){
   var FS = Capacitor.Plugins.Filesystem, Saver = Capacitor.Plugins.TlockSaver;
   if(!FS || !Saver){
     showMsg(msgId, "保存插件没加载成功，重启应用再试。", "err");
+    showSaveToast(false, "保存失败", "保存插件没加载成功，重启应用再试");
     return;
   }
   var tmpPath = "tlock-tmp-" + Date.now() + ".bin";
@@ -829,10 +892,14 @@ function nativeSave(getBlob, suggestedName, msgId, mode){
     showMsg(msgId, mode === "pick"
       ? "已保存到你选的位置：" + (ret.name || suggestedName) + " ✓"
       : "已保存到下载文件夹：" + (ret.path || ret.name || suggestedName) + " ✓", "good");
+    showSaveToast(true, "已保存 ✓", mode === "pick"
+      ? "已保存到你选的位置：" + (ret.name || suggestedName)
+      : "已保存到下载文件夹：" + (ret.path || ret.name || suggestedName));
   }).catch(function(err){
     cleanup();
     if(err && /cancel/i.test(err.message || "")) return;
     showMsg(msgId, "保存失败：" + ((err && err.message) || err) + "。换个位置再试。", "err");
+    showSaveToast(false, "保存失败", ((err && err.message) || err) + "。换个位置再试");
   });
 }
 function nativeSaveChooser(getBlob, suggestedName, msgId){
@@ -865,8 +932,11 @@ function saveBlob(getBlob, suggestedName, msgId){
   if(!canSavePicker){
     Promise.resolve().then(getBlob).then(function(blob){
       fallbackDownload(blob, suggestedName);
+      showMsg(msgId, "已保存到下载文件夹：" + suggestedName + " ✓", "good");
+      showSaveToast(true, "已保存 ✓", "已保存到下载文件夹：" + suggestedName);
     }).catch(function(){
       showMsg(msgId, "保存失败，文件提取出错。下载整个压缩包试试。", "err");
+      showSaveToast(false, "保存失败", "文件提取出错，下载整个压缩包试试");
     });
     return;
   }
@@ -884,14 +954,17 @@ function saveBlob(getBlob, suggestedName, msgId){
       });
     }).then(function(){
       showMsg(msgId, "已保存到你选的位置：" + handle.name + " ✓", "good");
+      showSaveToast(true, "已保存 ✓", "已保存到你选的位置：" + handle.name);
     });
   }).catch(function(err){
     if(err && err.name === "AbortError") return; /* 用户自己取消，什么都不做 */
     Promise.resolve().then(getBlob).then(function(blob){
       fallbackDownload(blob, suggestedName);
       showMsg(msgId, "自选位置保存被浏览器拦下了，已改为下载到默认下载文件夹。", "err");
+      showSaveToast(false, "没存到所选位置", "已被拦下，改为保存到下载文件夹：" + suggestedName);
     }).catch(function(){
       showMsg(msgId, "保存失败，文件提取出错。下载整个压缩包试试。", "err");
+      showSaveToast(false, "保存失败", "文件提取出错，下载整个压缩包试试");
     });
   });
 }
@@ -1017,6 +1090,7 @@ $("btn-restore-folder").addEventListener("click", function(){
   if(!canDirPicker){
     fallbackDownload(zip.blob, zip.zipName);
     showMsg("msg-dec", "此浏览器不支持自选目标目录，已下载压缩包，解压到你想要的位置即可（用 Chrome / Edge 打开可直接还原到自选目录）。", "err");
+    showSaveToast(true, "已保存 ✓", "压缩包已保存到下载文件夹：" + zip.zipName + "，解压即可还原");
     return;
   }
   window.showDirectoryPicker({ mode:"readwrite" }).then(function(root){
@@ -1058,18 +1132,22 @@ $("btn-restore-folder").addEventListener("click", function(){
       btn.textContent = "还原到自选文件夹…";
       if(failed.length){
         showMsg("msg-dec", "还原完成，但有 " + failed.length + " 个文件写失败（如 " + failed[0] + "），可单独保存，或保存压缩包解压。", "err");
+        showSaveToast(false, "部分保存失败", failed.length + " 个文件没写进去（如 " + failed[0] + "），可单独保存或存压缩包解压");
       } else {
         showMsg("msg-dec", "还原好了 ✓ " + zip.entries.length + " 个文件已原样写到你选的目录里。", "good");
+        showSaveToast(true, "已保存 ✓", zip.entries.length + " 个文件已还原到你选的目录");
       }
     }).catch(function(){
       busy = false; validateDec(); btn.disabled = false;
       btn.textContent = "还原到自选文件夹…";
       showMsg("msg-dec", "还原中断了，可保存压缩包解压还原。", "err");
+      showSaveToast(false, "保存失败", "还原中断了，可保存压缩包解压还原");
     });
   }).catch(function(err){
     if(err && err.name === "AbortError") return; /* 用户自己取消 */
     fallbackDownload(zip.blob, zip.zipName);
     showMsg("msg-dec", "自选目录被浏览器拦下了，已改为下载压缩包，解压到你想要的位置即可。", "err");
+    showSaveToast(false, "没存到所选目录", "已被拦下，压缩包改为保存到下载文件夹：" + zip.zipName);
   });
 });
 
