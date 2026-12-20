@@ -32,7 +32,9 @@
           "SimpChinese",
           "English"
         ],
-        "displayLanguageSelector": false
+        "displayLanguageSelector": false,
+        "installerIcon": "icon.ico",
+        "uninstallerIcon": "icon.ico"
       }
     }
   }
