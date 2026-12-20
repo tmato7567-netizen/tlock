@@ -817,6 +817,7 @@ Function TlockOptionsLeave
         tlock_find_name:
           StrCpy $TlockDesktopShortcutName "${PRODUCTNAME} ($TlockShortcutIndex)"
           ${If} ${FileExists} "$DESKTOP\$TlockDesktopShortcutName.lnk"
+          ${OrIf} ${FileExists} "$DESKTOP\$TlockDesktopShortcutName.exe"
             IntOp $TlockShortcutIndex $TlockShortcutIndex + 1
             Goto tlock_find_name
           ${EndIf}
