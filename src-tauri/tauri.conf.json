@@ -13,7 +13,8 @@
         "width": 960,
         "height": 720
       }
-    ]
+    ],
+    "withGlobalTauri": true
   },
   "bundle": {
     "active": true,
@@ -36,6 +37,17 @@
         "installerIcon": "icon.ico",
         "uninstallerIcon": "icon.ico"
       }
-    }
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "tlock"
+        ],
+        "name": "TLock.EncryptedFile",
+        "description": "TLock 加密文件",
+        "mimeType": "application/octet-stream",
+        "role": "Editor"
+      }
+    ]
   }
 }

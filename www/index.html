@@ -68,6 +68,11 @@ h1{font-size:28px;line-height:1.2;margin:2px 0 6px;font-weight:900;letter-spacin
 }
 .pickbtn:hover{border-color:var(--accent);background:var(--accent-soft)}
 .pickbtn .pksub{display:block;font-weight:400;font-size:12.5px;color:var(--muted);margin-top:3px}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.choice[hidden]{display:none}
+.choice .pickbtn{font-size:16px;padding:16px 10px}
+.exitbtn{width:100%;margin-top:14px}
+@media (max-width:560px){.choice{grid-template-columns:1fr}}
 .ziphead{font-weight:700;font-size:14.5px;margin:20px 2px 0}
 .restorebtn{width:100%;margin-top:14px}
 .filelist{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
@@ -257,11 +262,16 @@ label.flabel{display:block;font-weight:700;font-size:14.5px;margin:20px 0 8px}
     </div>
     <div class="msg" id="msg-dec" role="status"></div>
 
+    <div class="choice" id="dec-choice" hidden>
+      <button class="pickbtn" type="button" id="btn-download-whole">⬇ 下载整个解密文件<span class="pksub">保存到你选的位置</span></button>
+      <button class="pickbtn" type="button" id="btn-browse">👀 浏览解密文件<span class="pksub">只在应用里看，退出恢复加密</span></button>
+    </div>
     <div class="preview" id="preview">
       <div class="frame" id="preview-frame"></div>
       <p class="cap" id="preview-cap"></p>
       <ul class="filelist" id="list-out"></ul>
       <p class="hint" id="save-hint-dec"></p>
+      <button class="pickbtn exitbtn" type="button" id="btn-exit-browse">退出浏览，恢复加密状态</button>
       <div id="zip-box" hidden>
         <button class="pickbtn restorebtn" type="button" id="btn-restore-folder">还原到自选文件夹…</button>
         <p class="hint" id="zip-hint"></p>
@@ -582,7 +592,7 @@ function extractZipEntry(blob, entry){
 }
 
 /* ---------- UI ---------- */
-var encFiles = [], decFile = null, busy = false, previewUrl = null, currentZip = null;
+var encFiles = [], decFile = null, busy = false, previewUrl = null, currentZip = null, decryptedResult = null;
 var canSavePicker = typeof window.showSaveFilePicker === "function";
 var canDirPicker = typeof window.showDirectoryPicker === "function";
 var isNative = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
@@ -1039,7 +1049,7 @@ function renderDecList(){
     btn.className = "remove"; btn.type = "button";
     btn.setAttribute("aria-label", "移除文件");
     btn.textContent = "✕";
-    btn.addEventListener("click", function(){ decFile = null; renderDecList(); validateDec(); });
+    btn.addEventListener("click", function(){ clearDecrypted(false); });
     list.appendChild(row(decFile.name, fmt(decFile.size), extOf(decFile.name), btn));
   }
 }
@@ -1047,6 +1057,7 @@ function validateDec(){
   $("btn-dec").disabled = busy || !decFile || !$("pw-dec").value;
 }
 wireDrop("drop-dec", "input-dec", function(files){
+  clearDecrypted(false);
   decFile = files[0];
   hideMsg("msg-dec");
   $("preview").classList.remove("on");
@@ -1061,14 +1072,17 @@ $("btn-dec").addEventListener("click", function(){
   if(busy || !decFile) return;
   busy = true; validateDec(); hideMsg("msg-dec");
   $("preview").classList.remove("on");
+  $("dec-choice").hidden = true;
   setProgress("prog-dec", 0, "正在解密…");
   decryptFile(decFile, $("pw-dec").value, function(frac){
     setProgress("prog-dec", frac, "正在解密 " + Math.round(frac * 100) + "%");
   }).then(function(result){
     busy = false; hideProgress("prog-dec"); validateDec();
     showMsg("msg-dec", "密码正确，解密成功 ✓", "good");
-    showSaveToast(true, "解密成功 ✓", "已解密：" + result.meta.name + "，点下面保存到你想要的位置");
-    showPreview(result.blob, result.meta);
+    showSaveToast(true, "解密成功 ✓", "已解密：" + result.meta.name + "，选下载整个文件，或先浏览");
+    decryptedResult = result;
+    $("preview").classList.remove("on");
+    $("dec-choice").hidden = false;
   }).catch(function(err){
     busy = false; hideProgress("prog-dec"); validateDec();
     if(err && err.message === "not-tlock"){
@@ -1154,7 +1168,7 @@ $("btn-restore-folder").addEventListener("click", function(){
   });
 });
 
-function showPreview(blob, meta){
+function showPreview(blob, meta, single){
   if(previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = URL.createObjectURL(blob);
   var frame = $("preview-frame");
@@ -1178,10 +1192,10 @@ function showPreview(blob, meta){
     el.onerror = function(){
       $("preview-cap").textContent = meta.name + "（" + fmt(meta.size) + "）— 这个视频格式浏览器播不了，点下面下载，用系统播放器打开。";
     };
-  } else if(type === "application/pdf" || ext === "pdf"){
+  } else if(type === "application/pdf" || ext === "pdf" || /^text\//.test(type) || ["txt","md","log","csv","json","xml","html"].indexOf(ext) >= 0){
     el = document.createElement("iframe");
     el.title = meta.name;
-  } else if(/^audio\//.test(type)){
+  } else if(/^audio\//.test(type) || ["mp3","wav","ogg","m4a","flac","aac"].indexOf(ext) >= 0){
     el = document.createElement("audio");
     el.controls = true;
   } else {
@@ -1192,6 +1206,10 @@ function showPreview(blob, meta){
   if(el) frame.style.display = "";
   $("preview-cap").textContent = meta.name + "（" + fmt(meta.size) + "）" + note;
 
+  if(single){
+    $("preview").classList.add("on");
+    return;
+  }
   var out = $("list-out");
   out.innerHTML = "";
   var saveBtn = document.createElement("button");
@@ -1233,12 +1251,131 @@ function showPreview(blob, meta){
           saveBlob(function(){ return extractZipEntry(blob, entry); },
                    entry.name.split("/").pop() || "file", "msg-dec");
         });
-        zipList.appendChild(row(entry.name, fmt(entry.size), extOf(entry.name), btn));
+        var viewBtn = document.createElement("button");
+        viewBtn.className = "dl"; viewBtn.type = "button";
+        viewBtn.textContent = "浏览";
+        viewBtn.addEventListener("click", function(){
+          extractZipEntry(blob, entry).then(function(entryBlob){
+            showPreview(entryBlob, { name:entry.name.split("/").pop() || "file",
+              size:entry.size, type:"" }, true);
+            $("preview-frame").scrollIntoView({ behavior:"smooth", block:"center" });
+          }).catch(function(){
+            showSaveToast(false, "浏览失败", "这个文件提取不出来，单独保存或存压缩包试试");
+          });
+        });
+        var actions = document.createElement("span");
+        actions.style.cssText = "display:flex;gap:8px;flex:0 0 auto";
+        actions.appendChild(viewBtn); actions.appendChild(btn);
+        zipList.appendChild(row(entry.name, fmt(entry.size), extOf(entry.name), actions));
       });
       zipBox.hidden = false;
     }).catch(function(){ /* 解析不了就不列，压缩包照样能保存 */ });
   }
 }
+
+/* 解密后二选一：下载整个文件 / 浏览（明文只在内存，退出即清除恢复加密） */
+function clearDecrypted(announce){
+  if(previewUrl){ URL.revokeObjectURL(previewUrl); previewUrl = null; }
+  $("preview-frame").innerHTML = "";
+  $("preview").classList.remove("on");
+  $("dec-choice").hidden = true;
+  decryptedResult = null;
+  currentZip = null;
+  $("pw-dec").value = "";
+  decFile = null;
+  renderDecList(); validateDec();
+  if(announce){
+    showMsg("msg-dec", "已退出浏览，明文已清除，恢复加密状态。第二次打开还需输入密码。", "good");
+    showSaveToast(true, "已恢复加密", "明文已清除，第二次打开还需输入密码");
+  }
+}
+$("btn-download-whole").addEventListener("click", function(){
+  if(!decryptedResult) return;
+  saveBlob(function(){ return decryptedResult.blob; }, decryptedResult.meta.name, "msg-dec");
+});
+$("btn-browse").addEventListener("click", function(){
+  if(!decryptedResult) return;
+  showPreview(decryptedResult.blob, decryptedResult.meta);
+});
+$("btn-exit-browse").addEventListener("click", function(){ clearDecrypted(true); });
+
+/* 双击 .tlock 打开：Windows（Tauri argv/单实例事件）与安卓（VIEW intent）共用，
+   原生层分块把加密字节传进来拼成 File，直接进密码界面，不用拖入。 */
+function openExternalFile(file){
+  clearDecrypted(false);
+  decFile = file;
+  switchTab("dec");
+  hideMsg("msg-dec");
+  renderDecList(); validateDec();
+  showMsg("msg-dec", "已打开「" + file.name + "」，输入密码解密。", "good");
+  setTimeout(function(){ $("pw-dec").focus(); }, 50);
+}
+function assembleExternalFile(info, readChunk, clearPending){
+  var CH = 3 * 1024 * 1024, parts = [], offset = 0;
+  switchTab("dec");
+  showMsg("msg-dec", "正在打开「" + info.name + "」…", "good");
+  var loop = function(){
+    if(info.size > 0 && offset >= info.size) return Promise.resolve();
+    return readChunk(offset, CH).then(function(b64){
+      var bytes = unb64(b64 || "");
+      if(!bytes.length) return;
+      parts.push(bytes);
+      offset += bytes.length;
+      if(info.size > 0){
+        showMsg("msg-dec", "正在打开「" + info.name + "」" +
+          Math.min(100, Math.round(offset / info.size * 100)) + "%", "good");
+      }
+      if(bytes.length < CH && info.size <= 0) return;
+      return loop();
+    });
+  };
+  return loop().then(function(){
+    var blob = new Blob(parts, { type:"application/octet-stream" });
+    var file;
+    try { file = new File([blob], info.name, { type:"application/octet-stream" }); }
+    catch(e){ blob.name = info.name; file = blob; }
+    if(clearPending) clearPending();
+    openExternalFile(file);
+  }).catch(function(err){
+    showMsg("msg-dec", "打开文件失败：" + ((err && err.message) || err) + "。把文件拖进应用也能解密。", "err");
+    showSaveToast(false, "打开失败", "把 .tlock 文件拖进应用也能解密");
+  });
+}
+(function checkExternalOpen(){
+  if(window.__TAURI__ && __TAURI__.core){
+    var invoke = __TAURI__.core.invoke;
+    var fetchPending = function(){
+      invoke("pending_file_info").then(function(info){
+        if(!info) return;
+        assembleExternalFile(info, function(offset, length){
+          return invoke("read_pending_chunk", { offset:offset, length:length });
+        }, function(){ invoke("clear_pending_file").catch(function(){}); });
+      }).catch(function(){});
+    };
+    if(__TAURI__.event && __TAURI__.event.listen){
+      __TAURI__.event.listen("tlock-open-file", fetchPending).catch(function(){});
+    }
+    fetchPending();
+  }
+  if(isNative && Capacitor.Plugins.TlockSaver){
+    var Saver = Capacitor.Plugins.TlockSaver;
+    var fetchAndroid = function(){
+      if(!Saver.getPendingFile) return;
+      Saver.getPendingFile().then(function(info){
+        if(!info || !info.has) return;
+        assembleExternalFile(
+          { name:info.name || "file.tlock", size:info.size > 0 ? info.size : -1 },
+          function(offset, length){
+            return Saver.readPendingChunk({ offset:offset, length:length })
+              .then(function(r){ return r.data; });
+          },
+          function(){ if(Saver.clearPendingFile) Saver.clearPendingFile().catch(function(){}); });
+      }).catch(function(){});
+    };
+    if(Saver.addListener) Saver.addListener("tlockOpenFile", fetchAndroid);
+    fetchAndroid();
+  }
+})();
 
 if(!window.crypto || !crypto.subtle){
   showMsg("msg-enc", "这个浏览器不支持加密功能，换 Chrome / Edge / Safari 最新版打开。", "err");
