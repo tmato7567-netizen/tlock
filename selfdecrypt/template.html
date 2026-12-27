@@ -657,7 +657,7 @@ async function parseXlsx(bytes, budget){
           var fMatch = /<(?:[\w-]+:)?f(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w-]+:)?f>/.exec(inner);
           var vMatch = /<(?:[\w-]+:)?v(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w-]+:)?v>/.exec(inner);
           if(t === "inlineStr") value = xmlTextNodes(inner);
-          else if(vMatch){
+          else if(vMatch && vMatch[1].replace(/<[^>]+>/g, "").trim() !== ""){
             value = xmlUnescape(vMatch[1].replace(/<[^>]+>/g, ""));
             if(t === "s") value = shared[parseInt(value, 10)] != null
               ? shared[parseInt(value, 10)] : "";
