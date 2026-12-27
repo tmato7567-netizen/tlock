@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; frame-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>TLock 加密文件</title>
+<style>
+  *{box-sizing:border-box}
+  :root{--bg:#fff7ed;--card:#fff;--text:#1f2937;--muted:#6b7280;--accent:#f97316;--accent2:#ea580c;--border:#fed7aa;--err:#dc2626;--ok:#16a34a;--panel:#fff7ed}
+  @media (prefers-color-scheme:dark){:root{--bg:#171310;--card:#241d18;--text:#f5ede6;--muted:#b8a89a;--border:#4a382a;--panel:#2c231c}}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.6}
+  main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:24px 20px;box-shadow:0 8px 30px rgba(0,0,0,.06);margin-top:16px}
+  .lock{font-size:44px;text-align:center;line-height:1.2}
+  h1{font-size:22px;text-align:center;margin:6px 0 4px}
+  .sub{color:var(--muted);text-align:center;margin:0 0 18px;font-size:14px}
+  label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
+  input[type=password],input[type=text]{width:100%;padding:13px 14px;font-size:16px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text)}
+  input[type=file]{width:100%;padding:10px;border:1px dashed var(--border);border-radius:12px;background:var(--panel);color:var(--text)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  button{flex:1 1 160px;padding:13px 16px;font-size:16px;font-weight:600;border:0;border-radius:12px;cursor:pointer;background:var(--panel);color:var(--text);border:1px solid var(--border)}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.primary:active{background:var(--accent2)}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  button.small{flex:0 0 auto;padding:8px 12px;font-size:14px}
+  .msg{display:none;margin-top:14px;padding:11px 14px;border-radius:12px;font-size:14px;word-break:break-word}
+  .msg.err{display:block;background:rgba(220,38,38,.1);color:var(--err)}
+  .msg.ok{display:block;background:rgba(22,163,74,.12);color:var(--ok)}
+  .msg.warn{display:block;background:rgba(249,115,22,.14);color:var(--accent2)}
+  progress{width:100%;height:10px;display:none;margin-top:14px}
+  .hidden{display:none!important}
+  .meta{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 14px;word-break:break-all}
+  .meta .name{font-weight:700;font-size:17px}
+  .meta .info{color:var(--muted);font-size:13px}
+  .preview{margin-top:16px}
+  .preview img,.preview video{max-width:100%;max-height:68vh;display:block;margin:0 auto;border-radius:12px}
+  .preview audio{width:100%}
+  .preview iframe{width:100%;height:68vh;border:1px solid var(--border);border-radius:12px;background:#fff}
+  .preview pre{white-space:pre-wrap;word-break:break-word;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;max-height:68vh;overflow:auto;font-size:14px}
+  .hint{color:var(--muted);font-size:13px;margin-top:10px}
+  details{margin-top:4px}
+  summary{cursor:pointer;font-weight:600;padding:6px 0}
+  .pwrow{display:flex;gap:8px}
+  .browse-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .browse-head .bname{font-weight:700;word-break:break-all;flex:1 1 200px}
+  .browse-head .binfo{color:var(--muted);font-size:13px}
+  .ziplist{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:68vh;overflow:auto}
+  .ziprow{display:flex;gap:10px;align-items:center;border:1px solid var(--border);border-radius:12px;padding:9px 12px;background:var(--panel)}
+  .ziprow .zicon{flex:0 0 auto;font-size:20px}
+  .ziprow .zmeta{flex:1 1 auto;min-width:0}
+  .ziprow .zname{font-weight:600;font-size:14px;word-break:break-all}
+  .ziprow .zsize{color:var(--muted);font-size:12.5px}
+  .ziprow button{flex:0 0 auto;padding:8px 12px;font-size:14px}
+  .doc{border:1px solid var(--border);border-radius:12px;padding:16px;background:var(--card);max-height:68vh;overflow:auto}
+  .doc p{margin:0 0 10px;white-space:pre-wrap;word-break:break-word}
+  .doc img{max-width:100%;display:block;margin:10px auto;border-radius:8px}
+  .doc table,.sheet table{border-collapse:collapse;width:100%;font-size:13.5px;margin:10px 0}
+  .doc td,.doc th,.sheet td,.sheet th{border:1px solid var(--border);padding:6px 8px;vertical-align:top;word-break:break-word;white-space:pre-wrap}
+  .sheet{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--card);max-height:68vh;overflow:auto}
+  .sheet h3,.doc h3{margin:14px 0 6px;font-size:16px}
+  .sheet h3:first-child,.doc h3:first-child{margin-top:0}
+  .slide{border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:12px;background:var(--panel)}
+  .slide .sno{color:var(--muted);font-size:12.5px;margin-bottom:6px}
+  .slide p{margin:0 0 8px;white-space:pre-wrap;word-break:break-word}
+  .slide img{max-width:100%;display:block;margin:8px auto;border-radius:8px}
+  .pwrow input{flex:1}
+</style>
+</head>
+<body>
+<main>
+  <!-- Single first-screen interface: password entry, status bar,
+       download / preview / lock controls, preview area and the
+       encrypt-another-file panel all live here and expand in place.
+       No navigation, no page/view switch, no new window. -->
+  <section class="card" id="main-card">
+    <div class="lock" id="lock-icon" aria-hidden="true">🔐</div>
+    <h1>TLock 加密文件</h1>
+    <p class="sub">这个文件自带解密器，不用安装任何软件。就在这个界面输密码解锁，可预览或下载原文件；锁定或关闭页面后恢复加密状态。</p>
+    <div class="msg warn" id="crypto-warn"></div>
+    <div class="msg warn" id="status-bar" role="status">🔐 当前状态：已加密。输入密码解锁后，下载 / 预览 / 锁定都在本界面完成。</div>
+    <label for="pw">输入密码</label>
+    <div class="pwrow">
+      <input type="password" id="pw" autocomplete="off" placeholder="加密时设置的密码">
+      <button type="button" class="small" id="pw-toggle">显示</button>
+    </div>
+    <div class="row"><button type="button" class="primary" id="btn-unlock">🔓 解锁</button></div>
+    <progress id="unlock-progress" max="1" value="0"></progress>
+    <div class="msg" id="unlock-msg" role="alert"></div>
+
+    <div class="hidden" id="unlocked-panel">
+      <div class="meta" style="margin-top:16px"><div class="name" id="meta-name"></div><div class="info" id="meta-info"></div></div>
+      <div class="row">
+        <button type="button" id="btn-preview">👀 浏览内容</button>
+        <button type="button" class="primary" id="btn-download">⬇ 下载原文件</button>
+        <button type="button" id="btn-lock">🔐 锁定，恢复加密</button>
+      </div>
+      <div class="msg" id="unlocked-msg"></div>
+      <div class="preview" id="preview"></div>
+      <p class="hint">明文只存在于当前页面内存里。点「锁定」就在本界面原地恢复加密状态，再解锁还要输密码。</p>
+    </div>
+    <p class="hint">全程只在这台设备本地解密，不联网、不上传。密码忘了无法找回。原文件名也加密着，输对密码才看得到。只打开自己生成或可信的人发来的自解密文件；来路不明的文件可能被改过界面偷密码，敏感文件请用已安装的 TLock 打开 .tlock。</p>
+  </section>
+
+  <section class="card">
+    <details id="encrypt-box">
+      <summary>🔒 加密另一个文件（内置加密器）</summary>
+      <p class="hint">选一个文件、设密码，生成一个新的自解密文件（.tlock.html），发给没装解密器的人也能输密码打开。生成过程同样全程本地、不联网。</p>
+      <label for="enc-file">选择要加密的文件</label>
+      <input type="file" id="enc-file">
+      <label for="enc-pw">设置密码（至少 8 位，要发给别人建议 12 位以上）</label>
+      <input type="password" id="enc-pw" autocomplete="off" placeholder="想一个只有你知道的密码">
+      <label for="enc-pw2">再输一遍</label>
+      <input type="password" id="enc-pw2" autocomplete="off" placeholder="确认密码">
+      <div class="row"><button type="button" class="primary" id="btn-encrypt">生成自解密文件</button></div>
+      <progress id="enc-progress" max="1" value="0"></progress>
+      <div class="msg" id="enc-msg" role="alert"></div>
+      <p class="hint">密码忘了 = 文件找不回，没有后门。生成后先自己打开试一次密码，再删原文件。自解密文件体积约为原文件的 1.33 倍再加一点界面，超大文件（几百 MB）浏览器可能内存不足。</p>
+    </details>
+  </section>
+</main>
+
+<script type="text/plain" id="tlock-payload">
+__TLOCK_PAYLOAD__
+</script>
+<script id="tlock-runtime">
+"use strict";
+/* TLock self-decrypting file runtime.
+   Payload: first line "TLOCK-SELF1 <byteLength>", then base64 lines,
+   each line independently decodable (chunk size is a multiple of 3 bytes).
+   Cipher format is the existing TLOCK001 format (AES-256-GCM + PBKDF2 600k),
+   byte-compatible with core/tlock-core.js. No network, no external resources. */
+var PRISTINE_HTML = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+var MAGIC = "TLOCK001", CHUNK = 4 * 1024 * 1024, ITER = 600000;
+var PAYLOAD_CHUNK_BYTES = 49152; /* multiple of 3 -> 65536 base64 chars per line */
+var enc = new TextEncoder(), dec = new TextDecoder();
+var decrypted = null; /* {data:Uint8Array, meta:{name,type,size,modified}} memory only */
+var previewUrls = [], busy = false;
+var browseStack = [], browseBudget = null, renderSeq = 0;
+
+function $(id){ return document.getElementById(id); }
+function fmtSize(n){
+  if(n < 1024) return n + " B";
+  var units = ["KB","MB","GB"], v = n;
+  for(var i = 0; i < units.length; i++){ v /= 1024; if(v < 1024 || i === units.length - 1) return v.toFixed(v >= 100 ? 0 : 1) + " " + units[i]; }
+  return n + " B";
+}
+function showMsg(id, text, kind){
+  var el = $(id); el.textContent = text || "";
+  el.className = "msg" + (text ? " " + (kind || "ok") : "");
+}
+function b64encodeChunk(bytes){
+  var s = "";
+  for(var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function bytesToPayload(bytes){
+  var lines = ["TLOCK-SELF1 " + bytes.length];
+  for(var i = 0; i < bytes.length; i += PAYLOAD_CHUNK_BYTES)
+    lines.push(b64encodeChunk(bytes.subarray(i, Math.min(bytes.length, i + PAYLOAD_CHUNK_BYTES))));
+  if(bytes.length === 0) lines.push("");
+  return lines.join("\n");
+}
+function payloadToBytes(text){
+  var lines = text.split("\n").map(function(s){ return s.trim(); }).filter(function(s){ return s.length > 0; });
+  if(!lines.length) throw new Error("bad-payload");
+  var m = /^TLOCK-SELF1 (\d+)$/.exec(lines[0]);
+  if(!m) throw new Error("bad-payload");
+  var total = parseInt(m[1], 10);
+  if(!(total >= 0) || total > 2 * 1024 * 1024 * 1024) throw new Error("bad-payload");
+  var out = new Uint8Array(total), offset = 0;
+  for(var i = 1; i < lines.length; i++){
+    if(!/^[A-Za-z0-9+/=]+$/.test(lines[i])) throw new Error("bad-payload");
+    var bin;
+    try { bin = atob(lines[i]); } catch(e){ throw new Error("bad-payload"); }
+    if(offset + bin.length > total) throw new Error("bad-payload");
+    for(var j = 0; j < bin.length; j++) out[offset + j] = bin.charCodeAt(j);
+    offset += bin.length;
+  }
+  if(offset !== total) throw new Error("bad-payload");
+  return out;
+}
+function unb64(s){
+  var bin = atob(s), out = new Uint8Array(bin.length);
+  for(var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function u32be(n){ return new Uint8Array([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]); }
+function readU32(b, o){ return ((b[o] << 24) | (b[o+1] << 16) | (b[o+2] << 8) | b[o+3]) >>> 0; }
+function chunkIv(baseIv, counter){
+  var iv = new Uint8Array(baseIv), c = counter >>> 0;
+  iv[8] ^= (c >>> 24) & 255; iv[9] ^= (c >>> 16) & 255; iv[10] ^= (c >>> 8) & 255; iv[11] ^= c & 255;
+  return iv;
+}
+function deriveKey(password, salt, iter){
+  return crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"])
+    .then(function(km){
+      return crypto.subtle.deriveKey({name:"PBKDF2", salt:salt, iterations:iter, hash:"SHA-256"},
+        km, {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
+    });
+}
+function encryptBytes(data, password, meta, onProgress){
+  var salt = crypto.getRandomValues(new Uint8Array(16));
+  var baseIv = crypto.getRandomValues(new Uint8Array(12));
+  var metaIv = crypto.getRandomValues(new Uint8Array(12));
+  return deriveKey(password, salt, ITER).then(function(key){
+    var metaJson = JSON.stringify({name:meta.name, type:meta.type || "", size:data.length, modified:meta.modified || 0});
+    return crypto.subtle.encrypt({name:"AES-GCM", iv:metaIv}, key, enc.encode(metaJson)).then(function(metaCt){
+      var header = enc.encode(JSON.stringify({v:1, kdf:"PBKDF2-SHA256", iter:ITER, chunk:CHUNK,
+        salt:b64encodeChunk(salt), iv:b64encodeChunk(baseIv), metaIv:b64encodeChunk(metaIv),
+        meta:b64encodeChunk(new Uint8Array(metaCt))}));
+      var parts = [enc.encode(MAGIC), u32be(header.length), header];
+      var total = Math.max(1, Math.ceil(data.length / CHUNK)), chain = Promise.resolve();
+      var step = function(i){
+        return crypto.subtle.encrypt({name:"AES-GCM", iv:chunkIv(baseIv, i)}, key,
+          data.subarray(i * CHUNK, Math.min(data.length, (i + 1) * CHUNK))).then(function(ct){
+            parts.push(u32be(ct.byteLength), new Uint8Array(ct));
+            if(onProgress) onProgress((i + 1) / total);
+          });
+      };
+      for(var i = 0; i < total; i++) (function(i){ chain = chain.then(function(){ return step(i); }); })(i);
+      return chain.then(function(){
+        var out = new Uint8Array(parts.reduce(function(a, p){ return a + p.length; }, 0)), o = 0;
+        parts.forEach(function(p){ out.set(p, o); o += p.length; });
+        return out;
+      });
+    });
+  });
+}
+function decryptBytes(bytes, password, onProgress){
+  if(bytes.length < 12 || dec.decode(bytes.subarray(0, 8)) !== MAGIC) return Promise.reject(new Error("not-tlock"));
+  var headerLen = readU32(bytes, 8);
+  if(headerLen <= 0 || headerLen > 1024 * 1024) return Promise.reject(new Error("not-tlock"));
+  var header;
+  try { header = JSON.parse(dec.decode(bytes.subarray(12, 12 + headerLen))); }
+  catch(e){ return Promise.reject(new Error("not-tlock")); }
+  if(header.v !== 1 || typeof header.iter !== "number" || typeof header.chunk !== "number" ||
+     !(header.iter >= 100000 && header.iter <= 5000000) ||
+     !(header.chunk >= 65536 && header.chunk <= 67108864) ||
+     typeof header.salt !== "string" || typeof header.iv !== "string" ||
+     typeof header.metaIv !== "string" || typeof header.meta !== "string")
+    return Promise.reject(new Error("not-tlock"));
+  var salt, baseIv, metaIv, metaCt;
+  try { salt = unb64(header.salt); baseIv = unb64(header.iv);
+        metaIv = unb64(header.metaIv); metaCt = unb64(header.meta); }
+  catch(e){ return Promise.reject(new Error("not-tlock")); }
+  if(salt.length !== 16 || baseIv.length !== 12 || metaIv.length !== 12 || metaCt.length < 16)
+    return Promise.reject(new Error("not-tlock"));
+  return deriveKey(password, salt, header.iter).then(function(key){
+    return crypto.subtle.decrypt({name:"AES-GCM", iv:metaIv}, key, metaCt)
+      .then(function(metaBuf){
+        var meta = JSON.parse(dec.decode(metaBuf));
+        if(!meta || typeof meta.name !== "string" || meta.name.length > 1024 ||
+           typeof (meta.type || "") !== "string" || (meta.type || "").length > 256 ||
+           !Number.isSafeInteger(meta.size) || meta.size < 0) throw new Error("not-tlock");
+        var total = Math.max(1, Math.ceil(meta.size / header.chunk));
+        var parts = [], offset = 12 + headerLen, chain = Promise.resolve();
+        var step = function(i){
+          if(offset + 4 > bytes.length) throw new Error("truncated");
+          var len = readU32(bytes, offset); offset += 4;
+          if(len < 16 || len > header.chunk + 16 || offset + len > bytes.length) throw new Error("truncated");
+          var slice = bytes.subarray(offset, offset + len); offset += len;
+          return crypto.subtle.decrypt({name:"AES-GCM", iv:chunkIv(baseIv, i)}, key, slice)
+            .then(function(pt){
+              parts.push(new Uint8Array(pt));
+              if(onProgress) onProgress((i + 1) / total);
+            }, function(){ throw new Error("wrong-password"); });
+        };
+        for(var i = 0; i < total; i++) (function(i){ chain = chain.then(function(){ return step(i); }); })(i);
+        return chain.then(function(){
+          if(offset !== bytes.length) throw new Error("not-tlock");
+          var data = new Uint8Array(parts.reduce(function(a, p){ return a + p.length; }, 0)), o = 0;
+          if(data.length !== meta.size) throw new Error("not-tlock");
+          parts.forEach(function(p){ data.set(p, o); o += p.length; });
+          return {data:data, meta:meta};
+        });
+      }, function(){ throw new Error("wrong-password"); });
+  });
+}
+function cryptoReady(){
+  return !!(window.crypto && crypto.subtle && crypto.getRandomValues);
+}
+function clearPreview(){
+  var media = $("preview").querySelectorAll("video,audio");
+  for(var i = 0; i < media.length; i++){ try { media[i].pause(); media[i].removeAttribute("src"); } catch(e){} }
+  previewUrls.forEach(function(u){ URL.revokeObjectURL(u); });
+  previewUrls = [];
+  $("preview").textContent = "";
+}
+function trackUrl(blob){
+  var u = URL.createObjectURL(blob);
+  previewUrls.push(u);
+  return u;
+}
+function clearBrowse(){
+  renderSeq++;
+  clearPreview();
+  browseStack.forEach(function(item){
+    if(!item.root && item.data) item.data.fill(0);
+  });
+  browseStack = [];
+  browseBudget = null;
+}
+function lock(announce){
+  /* In place on the first screen: collapse the unlocked panel,
+     clear plaintext/passwords, re-enable password entry. No navigation. */
+  clearBrowse();
+  if(decrypted && decrypted.data) decrypted.data.fill(0);
+  decrypted = null;
+  $("pw").value = ""; $("pw").disabled = false;
+  $("btn-unlock").disabled = false; $("btn-unlock").textContent = "🔓 解锁";
+  $("enc-pw").value = ""; $("enc-pw2").value = "";
+  $("meta-name").textContent = ""; $("meta-info").textContent = "";
+  $("unlocked-panel").classList.add("hidden");
+  $("lock-icon").textContent = "🔐";
+  showMsg("unlocked-msg", "");
+  showMsg("status-bar", announce ? "🔐 已锁定，预览已关闭，恢复加密状态。再解锁需重新输入密码。" : "", "ok");
+  if(announce) showMsg("unlock-msg", "");
+  $("pw").focus();
+}
+function extOf(name){
+  var i = String(name || "").lastIndexOf(".");
+  return i >= 0 ? String(name).slice(i + 1).toLowerCase() : "";
+}
+/*__PURE_START__*/
+/* Pure browse parsers: zip listing/extraction + Office/CSV text extraction.
+   No DOM, no network, no external libraries. Extracted by Node tests. */
+var ZIP_MAX_ENTRIES = 10000, ZIP_MAX_RENDER = 2000;
+var ZIP_MAX_CD = 16 * 1024 * 1024, ZIP_MAX_TOTAL_DECLARED = 512 * 1024 * 1024;
+var PREVIEW_MAX_MEDIA = 64 * 1024 * 1024, PREVIEW_MAX_DOC = 32 * 1024 * 1024;
+var XML_MAX_PART = 8 * 1024 * 1024, DOC_MAX_TEXT = 2 * 1024 * 1024;
+var _utf8 = new TextDecoder("utf-8");
+function stripBidi(s){
+  return String(s == null ? "" : s).replace(/[‪-‮⁦-⁩​-‏﻿]/g, "");
+}
+function extOfName(name){
+  var base = String(name || "").split(/[\\/]/).pop();
+  var i = base.lastIndexOf(".");
+  return i > 0 ? base.slice(i + 1).toLowerCase() : "";
+}
+function isZipMagic(bytes){
+  return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b &&
+    ((bytes[2] === 3 && bytes[3] === 4) || (bytes[2] === 5 && bytes[3] === 6) ||
+     (bytes[2] === 7 && bytes[3] === 8));
+}
+function decodeZipName(nameBytes, flags){
+  if(flags & 0x800) return _utf8.decode(nameBytes);
+  try { return new TextDecoder("utf-8", {fatal:true}).decode(nameBytes); }
+  catch(e){
+    try { return new TextDecoder("gbk").decode(nameBytes); }
+    catch(e2){ return _utf8.decode(nameBytes); }
+  }
+}
+function parseZipEntries(bytes){
+  if(bytes.length < 22) throw new Error("not-zip");
+  var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  var tailStart = Math.max(0, bytes.length - 65557), eocdAt = -1;
+  for(var i = bytes.length - 22; i >= tailStart; i--){
+    if(view.getUint32(i, true) === 0x06054b50){
+      var commentLen = view.getUint16(i + 20, true);
+      if(i + 22 + commentLen === bytes.length){ eocdAt = i; break; }
+    }
+  }
+  if(eocdAt < 0) throw new Error("not-zip");
+  var disk = view.getUint16(eocdAt + 4, true), cdDisk = view.getUint16(eocdAt + 6, true);
+  var countDisk = view.getUint16(eocdAt + 8, true), count = view.getUint16(eocdAt + 10, true);
+  var cdSize = view.getUint32(eocdAt + 12, true), cdOff = view.getUint32(eocdAt + 16, true);
+  if(disk !== 0 || cdDisk !== 0 || countDisk !== count) throw new Error("zip-multi-disk");
+  if(count === 0xffff || cdSize === 0xffffffff || cdOff === 0xffffffff) throw new Error("zip64");
+  if(count > ZIP_MAX_ENTRIES) throw new Error("zip-too-many");
+  if(cdSize > Math.min(ZIP_MAX_CD, bytes.length)) throw new Error("zip-cd-too-large");
+  if(cdOff + cdSize > eocdAt) throw new Error("not-zip");
+  var entries = [], pos = cdOff, totalDeclared = 0;
+  for(var n = 0; n < count; n++){
+    if(pos + 46 > cdOff + cdSize || view.getUint32(pos, true) !== 0x02014b50)
+      throw new Error("not-zip");
+    var flags = view.getUint16(pos + 8, true);
+    var method = view.getUint16(pos + 10, true);
+    var compSize = view.getUint32(pos + 20, true);
+    var size = view.getUint32(pos + 24, true);
+    var nameLen = view.getUint16(pos + 28, true);
+    var extraLen = view.getUint16(pos + 30, true);
+    var entryCommentLen = view.getUint16(pos + 32, true);
+    var localOff = view.getUint32(pos + 42, true);
+    var end = pos + 46 + nameLen + extraLen + entryCommentLen;
+    if(nameLen === 0 || nameLen > 1024 || end > cdOff + cdSize) throw new Error("not-zip");
+    var nameBytes = bytes.subarray(pos + 46, pos + 46 + nameLen);
+    var name = stripBidi(decodeZipName(nameBytes, flags)).replace(/\\/g, "/");
+    if(name.split("/").filter(function(x){ return x; }).length > 32) throw new Error("zip-too-deep");
+    var isDir = name.charAt(name.length - 1) === "/";
+    var zip64 = compSize === 0xffffffff || size === 0xffffffff || localOff === 0xffffffff;
+    if(!isDir && !zip64) totalDeclared += size;
+    entries.push({name:name, nameBytes:new Uint8Array(nameBytes), isDir:isDir,
+      method:method, flags:flags, encrypted:!!(flags & 1), zip64:zip64,
+      compSize:compSize, size:size, localOff:localOff});
+    pos = end;
+  }
+  if(pos !== cdOff + cdSize) throw new Error("not-zip");
+  return {entries:entries, totalDeclared:totalDeclared,
+    fileCount:entries.filter(function(e){ return !e.isDir; }).length};
+}
+async function extractZipEntry(bytes, entry, opts){
+  opts = opts || {};
+  var maxBytes = opts.maxBytes != null ? opts.maxBytes : 256 * 1024 * 1024;
+  if(entry.encrypted) throw new Error("zip-encrypted");
+  if(entry.zip64) throw new Error("zip64");
+  if(entry.method !== 0 && entry.method !== 8) throw new Error("zip-method");
+  if(entry.size > maxBytes) throw new Error("zip-entry-too-large");
+  if(opts.budget){
+    if(entry.size > opts.budget.remaining) throw new Error("zip-budget");
+  }
+  var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  var off = entry.localOff;
+  if(off + 30 > bytes.length || view.getUint32(off, true) !== 0x04034b50)
+    throw new Error("not-zip");
+  var nameLen = view.getUint16(off + 26, true), extraLen = view.getUint16(off + 28, true);
+  if(off + 30 + nameLen + extraLen > bytes.length) throw new Error("not-zip");
+  var localName = bytes.subarray(off + 30, off + 30 + nameLen);
+  if(localName.length !== entry.nameBytes.length ||
+     !localName.every(function(b, idx){ return b === entry.nameBytes[idx]; }))
+    throw new Error("not-zip");
+  var start = off + 30 + nameLen + extraLen;
+  var compEnd = start + entry.compSize;
+  if(compEnd > bytes.length) throw new Error("not-zip");
+  var comp = bytes.subarray(start, compEnd);
+  var out;
+  if(entry.method === 0){
+    if(entry.compSize !== entry.size) throw new Error("not-zip");
+    out = new Uint8Array(comp);
+  } else {
+    if(typeof DecompressionStream === "undefined") throw new Error("no-deflate");
+    var stream = new Blob([comp]).stream()
+      .pipeThrough(new DecompressionStream("deflate-raw"));
+    var reader = stream.getReader(), chunks = [], total = 0;
+    try {
+      for(;;){
+        var r = await reader.read();
+        if(r.done) break;
+        total += r.value.length;
+        if(total > entry.size || total > maxBytes ||
+           (opts.budget && total > opts.budget.remaining)){
+          try { await reader.cancel(); } catch(e){}
+          throw new Error("zip-bomb");
+        }
+        chunks.push(r.value);
+      }
+    } finally {
+      try { reader.releaseLock(); } catch(e){}
+    }
+    if(total !== entry.size) throw new Error("not-zip");
+    out = new Uint8Array(total);
+    var o = 0;
+    chunks.forEach(function(c){ out.set(c, o); o += c.length; });
+  }
+  if(opts.budget) opts.budget.remaining -= out.length;
+  return out;
+}
+function zipEntryMap(entries){
+  var map = {};
+  entries.forEach(function(e){ if(!e.isDir) map[e.name] = e; });
+  return map;
+}
+async function getZipPart(bytes, map, name, maxBytes, budget){
+  var entry = map[name];
+  if(!entry) return null;
+  return extractZipEntry(bytes, entry,
+    {maxBytes:maxBytes != null ? maxBytes : XML_MAX_PART, budget:budget});
+}
+function decodeXmlPart(bytes){
+  if(bytes.length > XML_MAX_PART) throw new Error("xml-too-large");
+  var text = new TextDecoder("utf-8", {fatal:true}).decode(bytes);
+  if(/<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error("xml-doctype");
+  return text;
+}
+function xmlUnescape(s){
+  return String(s)
+    .replace(/&#x([0-9a-fA-F]+);/g, function(m, h){ return String.fromCodePoint(parseInt(h, 16)); })
+    .replace(/&#(\d+);/g, function(m, d){ return String.fromCodePoint(parseInt(d, 10)); })
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+function xmlAttr(attrs, name){
+  var re = new RegExp("(?:^|\\s)(?:[\\w-]+:)?" + name + "\\s*=\\s*\"([^\"]*)\"");
+  var m = re.exec(attrs || "");
+  if(!m){
+    re = new RegExp("(?:^|\\s)(?:[\\w-]+:)?" + name + "\\s*=\\s*'([^']*)'");
+    m = re.exec(attrs || "");
+  }
+  return m ? xmlUnescape(m[1]) : "";
+}
+function xmlElements(xml, localName){
+  var re = new RegExp("<(?:[\\w-]+:)?" + localName + "(\\s[^>]*[^/>])?>([\\s\\S]*?)</(?:[\\w-]+:)?" + localName + ">", "g");
+  var out = [], m;
+  while((m = re.exec(xml)) !== null) out.push({attrs:m[1] || "", inner:m[2]});
+  return out;
+}
+function xmlSelfClosing(xml, localName){
+  var re = new RegExp("<(?:[\\w-]+:)?" + localName + "(\\s[^>]*)?/>", "g");
+  var out = [], m;
+  while((m = re.exec(xml)) !== null) out.push({attrs:m[1] || ""});
+  return out;
+}
+function xmlTextNodes(fragment){
+  var parts = [];
+  var re = /<(?:[\w-]+:)?t(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w-]+:)?t>|<(?:[\w-]+:)?(tab|br|cr)(?:\s[^>]*)?\/?>/g;
+  var m;
+  while((m = re.exec(fragment)) !== null){
+    if(m[2]) parts.push(m[2] === "tab" ? "\t" : "\n");
+    else parts.push(xmlUnescape(m[1].replace(/<[^>]+>/g, "")));
+  }
+  return stripBidi(parts.join(""));
+}
+function parseRels(xml){
+  var rels = {}, external = false;
+  xmlSelfClosing(xml, "Relationship").concat(xmlElements(xml, "Relationship"))
+    .forEach(function(r){
+      var id = xmlAttr(r.attrs, "Id"), target = xmlAttr(r.attrs, "Target");
+      var mode = xmlAttr(r.attrs, "TargetMode");
+      if(mode === "External") external = true;
+      if(id) rels[id] = {target:target, external:mode === "External",
+        type:xmlAttr(r.attrs, "Type")};
+    });
+  return {rels:rels, external:external};
+}
+function resolvePartPath(baseDir, target){
+  if(!target || /^[a-z][a-z0-9+.-]*:/i.test(target)) return "";
+  var parts = (target.charAt(0) === "/" ? target.slice(1) : baseDir + target).split("/");
+  var out = [];
+  parts.forEach(function(p){
+    if(p === "..") out.pop();
+    else if(p && p !== ".") out.push(p);
+  });
+  return out.join("/");
+}
+var RASTER_EXTS = ["png","jpg","jpeg","gif","bmp","webp","svg","avif"];
+async function extractRelImages(bytes, map, rels, xml, baseDir, budget){
+  var images = [], seen = {}, total = 0;
+  var re = /<(?:[\w-]+:)?blip\b([^>]*)\/?>/g, m, ids = [];
+  while((m = re.exec(xml)) !== null){
+    var id = xmlAttr(m[1], "embed") || xmlAttr(m[1], "link");
+    if(id && !seen[id]){ seen[id] = 1; ids.push(id); }
+  }
+  for(var i = 0; i < ids.length && images.length < 50; i++){
+    var rel = rels[ids[i]];
+    if(!rel || rel.external) continue;
+    var path = resolvePartPath(baseDir, rel.target);
+    if(RASTER_EXTS.indexOf(extOfName(path)) < 0 || !map[path]) continue;
+    if(map[path].size > 16 * 1024 * 1024 || total + map[path].size > 32 * 1024 * 1024) continue;
+    try {
+      var data = await extractZipEntry(bytes, map[path],
+        {maxBytes:16 * 1024 * 1024, budget:budget});
+      total += data.length;
+      images.push({name:path, data:data});
+    } catch(e){ /* skip broken image, keep text */ }
+  }
+  return images;
+}
+function officeWarnings(entries, map){
+  var warnings = [];
+  var names = entries.map(function(e){ return e.name; });
+  if(names.some(function(n){ return /vbaProject\.bin$/i.test(n); }))
+    warnings.push("这个文档带宏，预览时已忽略宏、不会运行；要看原样请下载后用 Office 打开并谨慎启用宏。");
+  if(names.some(function(n){ return /(^|\/)(embeddings|oleObjects)\//i.test(n) ||
+      /altChunk/i.test(n) || /externalLinks\//i.test(n); }))
+    warnings.push("文档里有嵌入对象/外部链接，预览已忽略这些部件，不会联网请求。");
+  return warnings;
+}
+async function parseDocx(bytes, budget){
+  var parsed = parseZipEntries(bytes), map = zipEntryMap(parsed.entries);
+  var docBytes = await getZipPart(bytes, map, "word/document.xml", XML_MAX_PART, budget);
+  if(!docBytes) throw new Error("not-docx");
+  var xml = decodeXmlPart(docBytes);
+  var warnings = officeWarnings(parsed.entries, map);
+  var rels = {}, relBytes = await getZipPart(bytes, map,
+    "word/_rels/document.xml.rels", XML_MAX_PART, budget).catch(function(){ return null; });
+  if(relBytes){
+    var pr = parseRels(decodeXmlPart(relBytes));
+    rels = pr.rels;
+    if(pr.external) warnings.push("文档含外部链接，预览只显示文字、不会去请求外部内容。");
+  }
+  var blocks = [], textLen = 0, truncated = false;
+  var tokenRe = /<(?:[\w-]+:)?tbl(?:\s[^>]*)?>[\s\S]*?<\/(?:[\w-]+:)?tbl>|<(?:[\w-]+:)?p(?:\s[^>]*)?>[\s\S]*?<\/(?:[\w-]+:)?p>/g;
+  var m;
+  while((m = tokenRe.exec(xml)) !== null && blocks.length < 5000){
+    var frag = m[0];
+    if(/^<(?:[\w-]+:)?tbl[\s>]/.test(frag)){
+      var rows = xmlElements(frag, "tr").slice(0, 500).map(function(row){
+        return xmlElements(row.inner, "tc").slice(0, 50).map(function(cell){
+          return xmlElements(cell.inner, "p")
+            .map(function(p){ return xmlTextNodes(p.inner); }).join("\n");
+        });
+      });
+      var rowText = rows.map(function(r){ return r.join(" "); }).join(" ");
+      textLen += rowText.length;
+      if(textLen > DOC_MAX_TEXT){ truncated = true; break; }
+      if(rows.length) blocks.push({type:"table", rows:rows});
+    } else {
+      var text = xmlTextNodes(frag);
+      textLen += text.length;
+      if(textLen > DOC_MAX_TEXT){ truncated = true; break; }
+      blocks.push({type:"p", text:text});
+    }
+  }
+  var images = await extractRelImages(bytes, map, rels, xml, "word/", budget);
+  return {blocks:blocks, images:images, warnings:warnings, truncated:truncated};
+}
+function colIndex(ref){
+  var m = /^([A-Z]+)/.exec(ref || "");
+  if(!m) return -1;
+  var n = 0;
+  for(var i = 0; i < m[1].length; i++) n = n * 26 + (m[1].charCodeAt(i) - 64);
+  return n - 1;
+}
+async function parseXlsx(bytes, budget){
+  var parsed = parseZipEntries(bytes), map = zipEntryMap(parsed.entries);
+  var warnings = officeWarnings(parsed.entries, map);
+  var wbBytes = await getZipPart(bytes, map, "xl/workbook.xml", XML_MAX_PART, budget);
+  if(!wbBytes) throw new Error("not-xlsx");
+  var wbXml = decodeXmlPart(wbBytes);
+  var rels = {};
+  var relBytes = await getZipPart(bytes, map, "xl/_rels/workbook.xml.rels",
+    XML_MAX_PART, budget).catch(function(){ return null; });
+  if(relBytes){
+    var pr = parseRels(decodeXmlPart(relBytes));
+    rels = pr.rels;
+    if(pr.external) warnings.push("工作簿含外部链接，预览不会去请求外部数据。");
+  }
+  var shared = [];
+  var ssBytes = await getZipPart(bytes, map, "xl/sharedStrings.xml",
+    XML_MAX_PART, budget).catch(function(){ return null; });
+  if(ssBytes){
+    shared = xmlElements(decodeXmlPart(ssBytes), "si")
+      .map(function(si){ return xmlTextNodes(si.inner); });
+  }
+  var sheetDefs = xmlSelfClosing(wbXml, "sheet").concat(xmlElements(wbXml, "sheet"));
+  var sheets = [], textLen = 0, truncated = false;
+  for(var s = 0; s < sheetDefs.length && s < 50; s++){
+    var name = stripBidi(xmlAttr(sheetDefs[s].attrs, "name") || ("工作表" + (s + 1)));
+    var rid = xmlAttr(sheetDefs[s].attrs, "id");
+    var path = rels[rid] ? resolvePartPath("xl/", rels[rid].target)
+      : "xl/worksheets/sheet" + (s + 1) + ".xml";
+    var rows = [];
+    var sheetBytes = await getZipPart(bytes, map, path, XML_MAX_PART, budget)
+      .catch(function(){ return null; });
+    if(sheetBytes){
+      var sheetXml = decodeXmlPart(sheetBytes);
+      var rowEls = xmlElements(sheetXml, "row");
+      for(var r = 0; r < rowEls.length && r < 2000; r++){
+        var cells = [], cellEls = xmlElements(rowEls[r].inner, "c")
+          .concat(xmlSelfClosing(rowEls[r].inner, "c"));
+        cellEls.forEach(function(cell){
+          var idx = colIndex(xmlAttr(cell.attrs, "r"));
+          if(idx < 0) idx = cells.length;
+          if(idx >= 64) return;
+          var t = xmlAttr(cell.attrs, "t"), value = "";
+          var inner = cell.inner || "";
+          var fMatch = /<(?:[\w-]+:)?f(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w-]+:)?f>/.exec(inner);
+          var vMatch = /<(?:[\w-]+:)?v(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w-]+:)?v>/.exec(inner);
+          if(t === "inlineStr") value = xmlTextNodes(inner);
+          else if(vMatch){
+            value = xmlUnescape(vMatch[1].replace(/<[^>]+>/g, ""));
+            if(t === "s") value = shared[parseInt(value, 10)] != null
+              ? shared[parseInt(value, 10)] : "";
+            else if(t === "b") value = value === "1" ? "TRUE" : "FALSE";
+          } else if(fMatch){
+            value = "=" + xmlUnescape(fMatch[1].replace(/<[^>]+>/g, ""));
+          }
+          value = stripBidi(value).slice(0, 1000);
+          textLen += value.length;
+          while(cells.length <= idx) cells.push("");
+          cells[idx] = value;
+        });
+        rows.push(cells);
+        if(textLen > DOC_MAX_TEXT){ truncated = true; break; }
+      }
+      if(rowEls.length > 2000) truncated = true;
+    }
+    sheets.push({name:name, rows:rows});
+    if(truncated) break;
+  }
+  return {sheets:sheets, warnings:warnings, truncated:truncated};
+}
+async function parsePptx(bytes, budget){
+  var parsed = parseZipEntries(bytes), map = zipEntryMap(parsed.entries);
+  var warnings = officeWarnings(parsed.entries, map);
+  var slideNames = parsed.entries.map(function(e){ return e.name; })
+    .filter(function(n){ return /^ppt\/slides\/slide\d+\.xml$/.test(n); })
+    .sort(function(a, b){
+      return parseInt(/slide(\d+)/.exec(a)[1], 10) - parseInt(/slide(\d+)/.exec(b)[1], 10);
+    }).slice(0, 200);
+  if(!slideNames.length) throw new Error("not-pptx");
+  var slides = [], textLen = 0, truncated = false;
+  for(var i = 0; i < slideNames.length; i++){
+    var slideBytes = await getZipPart(bytes, map, slideNames[i], XML_MAX_PART, budget);
+    var xml = decodeXmlPart(slideBytes);
+    var paras = xmlElements(xml, "p")
+      .map(function(p){ return xmlTextNodes(p.inner); })
+      .filter(function(t){ return t.trim(); });
+    textLen += paras.join("").length;
+    if(textLen > DOC_MAX_TEXT){ truncated = true; }
+    var images = [];
+    var relPath = slideNames[i].replace("ppt/slides/", "ppt/slides/_rels/") + ".rels";
+    var relBytes = await getZipPart(bytes, map, relPath, XML_MAX_PART, budget)
+      .catch(function(){ return null; });
+    if(relBytes){
+      var pr = parseRels(decodeXmlPart(relBytes));
+      if(pr.external && warnings.indexOf("演示含外部链接，预览不会去请求外部内容。") < 0)
+        warnings.push("演示含外部链接，预览不会去请求外部内容。");
+      images = await extractRelImages(bytes, map, pr.rels, xml, "ppt/slides/", budget);
+    }
+    slides.push({paras:paras, images:images});
+    if(truncated) break;
+  }
+  return {slides:slides, warnings:warnings, truncated:truncated};
+}
+function decodeTextBytes(bytes){
+  try { return new TextDecoder("utf-8", {fatal:true}).decode(bytes); }
+  catch(e){
+    try { return new TextDecoder("gbk").decode(bytes); }
+    catch(e2){ return _utf8.decode(bytes); }
+  }
+}
+function parseCsv(bytes){
+  var text = decodeTextBytes(bytes).replace(/^﻿/, "");
+  var firstLine = text.split(/\r\n|\r|\n/)[0] || "";
+  var delim = ",";
+  [",", "\t", ";"].forEach(function(d){
+    if(firstLine.split(d).length > firstLine.split(delim).length) delim = d;
+  });
+  var rows = [], row = [], cell = "", inQuotes = false, truncated = false;
+  function pushCell(){ row.push(stripBidi(cell).slice(0, 1000)); cell = ""; }
+  function pushRow(){
+    pushCell();
+    if(rows.length < 500) rows.push(row.slice(0, 50));
+    else truncated = true;
+    row = [];
+  }
+  for(var i = 0; i < text.length; i++){
+    var ch = text[i];
+    if(inQuotes){
+      if(ch === '"'){
+        if(text[i + 1] === '"'){ cell += '"'; i++; }
+        else inQuotes = false;
+      } else cell += ch;
+    } else if(ch === '"' && cell === "") inQuotes = true;
+    else if(ch === delim) pushCell();
+    else if(ch === "\n"){ pushRow(); if(rows.length >= 500 && i < text.length - 1) truncated = true; }
+    else if(ch !== "\r") cell += ch;
+    if(cell.length > 100000) cell = cell.slice(0, 100000);
+  }
+  if(cell !== "" || row.length) pushRow();
+  return {rows:rows, truncated:truncated};
+}
+/*__PURE_END__*/
+
+var IMAGE_EXTS = ["png","jpg","jpeg","gif","webp","bmp","svg","avif","ico"];
+var VIDEO_EXTS = ["mp4","webm","mov","m4v","ogv"];
+var AUDIO_EXTS = ["mp3","wav","ogg","m4a","flac","aac"];
+var TEXT_EXTS = ["txt","md","log","json","xml","html","htm","js","css","srt",
+  "py","java","c","cpp","h","go","rs","sh","yml","yaml","toml","ini"];
+var DOWNLOAD_ONLY = {
+  doc:"这是旧版 Word 格式（.doc），浏览器里没法可靠预览。下载后用 Word/WPS 打开就能看。",
+  xls:"这是旧版 Excel 格式（.xls），浏览器里没法可靠预览。下载后用 Excel/WPS 打开就能看。",
+  ppt:"这是旧版 PowerPoint 格式（.ppt），浏览器里没法可靠预览。下载后用 PowerPoint/WPS 打开就能看。",
+  epub:"这是电子书（.epub），第一版先不内嵌预览。下载后用读书软件打开。",
+  odt:"这是 OpenDocument 文档（.odt），第一版先不内嵌预览。下载后用 LibreOffice/WPS 打开。",
+  ods:"这是 OpenDocument 表格（.ods），第一版先不内嵌预览。下载后用 LibreOffice/WPS 打开。",
+  odp:"这是 OpenDocument 演示（.odp），第一版先不内嵌预览。下载后用 LibreOffice/WPS 打开。",
+  rtf:"这是 RTF 文档，第一版先不内嵌预览。下载后用 Word/WPS 打开。",
+  rar:"这是 RAR 压缩包，浏览器解不了。下载后用解压软件打开，里面的文件就能看了。",
+  "7z":"这是 7z 压缩包，浏览器解不了。下载后用解压软件打开，里面的文件就能看了。",
+  tar:"这是 tar 压缩包，第一版先不内嵌展开。下载后用解压软件打开。",
+  gz:"这是 gz 压缩文件，第一版先不内嵌展开。下载后用解压软件打开。",
+  heic:"这是 HEIC 照片，多数浏览器显示不了。下载后用相册打开。",
+  heif:"这是 HEIF 照片，多数浏览器显示不了。下载后用相册打开。"
+};
+function previewKind(name){
+  var ext = extOfName(name);
+  if(IMAGE_EXTS.indexOf(ext) >= 0) return "image";
+  if(VIDEO_EXTS.indexOf(ext) >= 0) return "video";
+  if(AUDIO_EXTS.indexOf(ext) >= 0) return "audio";
+  if(ext === "pdf") return "pdf";
+  if(ext === "csv" || ext === "tsv") return "csv";
+  if(ext === "docx") return "docx";
+  if(ext === "xlsx") return "xlsx";
+  if(ext === "pptx") return "pptx";
+  if(ext === "zip") return "zip";
+  if(TEXT_EXTS.indexOf(ext) >= 0) return "text";
+  if(DOWNLOAD_ONLY[ext]) return "download-only";
+  return "";
+}
+function safeMime(name){
+  var map = {png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",
+    webp:"image/webp",bmp:"image/bmp",svg:"image/svg+xml",avif:"image/avif",ico:"image/x-icon",
+    mp4:"video/mp4",webm:"video/webm",mov:"video/quicktime",m4v:"video/x-m4v",ogv:"video/ogg",
+    mp3:"audio/mpeg",wav:"audio/wav",ogg:"audio/ogg",m4a:"audio/mp4",flac:"audio/flac",aac:"audio/aac",
+    pdf:"application/pdf"};
+  return map[extOfName(name)] || "application/octet-stream";
+}
+function iconFor(name, isDir){
+  if(isDir) return "📁";
+  var kind = previewKind(name);
+  if(kind === "image") return "🖼️";
+  if(kind === "video") return "🎞️";
+  if(kind === "audio") return "🎵";
+  if(kind === "pdf") return "📕";
+  if(kind === "docx") return "📄";
+  if(kind === "xlsx" || kind === "csv") return "📊";
+  if(kind === "pptx") return "📽️";
+  if(kind === "zip") return "📦";
+  if(kind === "text") return "📝";
+  return "📎";
+}
+function el(tag, className, text){
+  var node = document.createElement(tag);
+  if(className) node.className = className;
+  if(text != null) node.textContent = text;
+  return node;
+}
+function noteBox(text, kind){
+  var box = el("div", "msg " + (kind || "warn"), text);
+  box.style.display = "block";
+  return box;
+}
+function makeTable(rows){
+  var table = el("table");
+  rows.forEach(function(cells, r){
+    var tr = el("tr");
+    cells.forEach(function(cell){
+      tr.appendChild(el(r === 0 ? "th" : "td", null, cell));
+    });
+    table.appendChild(tr);
+  });
+  return table;
+}
+function appendDocImage(parent, image){
+  var img = el("img");
+  img.alt = stripBidi(image.name);
+  img.src = trackUrl(new Blob([image.data],
+    {type:safeMime(image.name)}));
+  img.addEventListener("load", function(){
+    if(img.naturalWidth * img.naturalHeight > 100000000){
+      img.remove();
+      parent.appendChild(noteBox("有一张内嵌图片像素太大，已跳过预览，下载原文件后打开。"));
+    }
+  });
+  parent.appendChild(img);
+}
+function previewLimitFor(name){
+  var kind = previewKind(name);
+  if(kind === "image" || kind === "video" || kind === "audio") return PREVIEW_MAX_MEDIA;
+  if(kind === "zip") return PREVIEW_MAX_MEDIA;
+  return PREVIEW_MAX_DOC;
+}
+function entryPreviewBlockReason(entry){
+  if(entry.encrypted) return "这个文件在压缩包里加密了，预览不了。下载整个压缩包后用解压软件输密码打开。";
+  if(entry.zip64) return "这是 Zip64 大文件条目，第一版不内嵌预览。下载整个压缩包后用解压软件打开。";
+  if(entry.method !== 0 && entry.method !== 8)
+    return "这个文件的压缩方式浏览器不支持。下载整个压缩包后用解压软件打开。";
+  if(entry.method === 8 && typeof DecompressionStream === "undefined")
+    return "这个浏览器不支持解压（DecompressionStream 不可用）。换 Chrome/Edge 打开本文件，或下载整个压缩包后解压。";
+  if(entry.size > previewLimitFor(entry.name))
+    return "这个文件有 " + fmtSize(entry.size) + "，超过内嵌预览上限。点右边单独下载，或下载整个压缩包。";
+  if(entry.compSize > 0 && entry.size > 10 * 1024 * 1024 &&
+     entry.size / entry.compSize > 100)
+    return "这个文件压缩比异常高，为防压缩包炸弹不内嵌预览。确认来源可信后下载整个压缩包，用解压软件打开。";
+  return "";
+}
+async function openEntry(item, entry, forDownload){
+  var limit = forDownload ? 256 * 1024 * 1024 : previewLimitFor(entry.name);
+  var data = await extractZipEntry(item.data, entry,
+    {maxBytes:limit, budget:browseBudget});
+  return data;
+}
+function renderZipList(box, item, seq){
+  var parsed;
+  try { parsed = parseZipEntries(item.data); }
+  catch(e){
+    var reasons = {
+      "zip-multi-disk":"这是分卷压缩包的一部分，单独打不开。把所有分卷放一起，下载后用解压软件打开。",
+      "zip64":"这是 Zip64 压缩包，第一版不内嵌展开。下载整个压缩包后用解压软件打开。",
+      "zip-too-many":"压缩包里文件太多（超过 10000 个），不内嵌列清单。下载整个压缩包后用解压软件打开。",
+      "zip-cd-too-large":"压缩包目录太大，不内嵌列清单。下载整个压缩包后用解压软件打开。",
+      "zip-too-deep":"压缩包目录层级太深，不内嵌列清单。下载整个压缩包后用解压软件打开。"
+    };
+    box.appendChild(noteBox(reasons[e.message] ||
+      "这个压缩包打不开（可能损坏或不是 zip）。下载整个压缩包后用解压软件试试。", "err"));
+    return;
+  }
+  var head = el("div", "browse-head");
+  head.appendChild(el("span", "bname",
+    "共 " + parsed.fileCount + " 个文件 · 解压后 " + fmtSize(parsed.totalDeclared)));
+  var wholeBtn = el("button", "small", "⬇ 下载整个压缩包");
+  wholeBtn.type = "button";
+  wholeBtn.addEventListener("click", function(){
+    downloadBlob(new Blob([item.data], {type:"application/octet-stream"}), item.name);
+  });
+  head.appendChild(wholeBtn);
+  box.appendChild(head);
+  if(parsed.totalDeclared > ZIP_MAX_TOTAL_DECLARED){
+    box.appendChild(noteBox("压缩包解压后超过 512 MB，为防内存爆掉不逐个预览。下载整个压缩包后用解压软件打开。"));
+  }
+  if(!parsed.entries.length){
+    box.appendChild(noteBox("这是个空压缩包，里面没有文件。"));
+    return;
+  }
+  var dirsWithFiles = {};
+  parsed.entries.forEach(function(e){
+    if(!e.isDir){
+      var parts = e.name.split("/");
+      for(var i = 1; i < parts.length; i++)
+        dirsWithFiles[parts.slice(0, i).join("/") + "/"] = 1;
+    }
+  });
+  var groups = {}, order = [];
+  parsed.entries.forEach(function(e){
+    var slash = e.name.lastIndexOf("/", e.name.length - 2);
+    var dir = e.isDir ? e.name : (slash >= 0 ? e.name.slice(0, slash + 1) : "");
+    if(!groups[dir]){ groups[dir] = []; order.push(dir); }
+    if(!e.isDir) groups[dir].push(e);
+    else if(!groups[dir].length && !dirsWithFiles[dir]) groups[dir].push(e);
+  });
+  order.sort();
+  var rendered = 0, listWrap = el("div");
+  order.forEach(function(dir){
+    var groupEntries = groups[dir];
+    var isEmptyDir = groupEntries.length === 1 && groupEntries[0].isDir;
+    var details = el("details");
+    details.open = true;
+    var summary = el("summary", null,
+      "📁 " + (dir || "（根目录）") + (isEmptyDir ? "（空）" : ""));
+    details.appendChild(summary);
+    var ul = el("ul", "ziplist");
+    groupEntries.forEach(function(entry){
+      if(entry.isDir) return;
+      if(rendered >= ZIP_MAX_RENDER) return;
+      rendered++;
+      var li = el("li", "ziprow");
+      li.appendChild(el("span", "zicon", iconFor(entry.name, false)));
+      var meta = el("div", "zmeta");
+      var base = entry.name.split("/").pop();
+      meta.appendChild(el("div", "zname", stripBidi(base)));
+      meta.appendChild(el("div", "zsize",
+        fmtSize(entry.zip64 ? entry.compSize : entry.size) +
+        (extOfName(entry.name) ? " · ." + extOfName(entry.name) : "") +
+        (entry.encrypted ? " · 已加密" : "")));
+      li.appendChild(meta);
+      var isNestedZip = previewKind(entry.name) === "zip" || isZipMagicEntry(entry);
+      var viewBtn = el("button", "small", isNestedZip ? "打开" : "看");
+      viewBtn.type = "button";
+      viewBtn.addEventListener("click", function(){
+        previewEntry(item, entry, seq);
+      });
+      li.appendChild(viewBtn);
+      var dlBtn = el("button", "small", "⬇");
+      dlBtn.type = "button";
+      dlBtn.title = "单独下载这个文件";
+      dlBtn.addEventListener("click", function(){
+        downloadEntry(item, entry);
+      });
+      li.appendChild(dlBtn);
+      ul.appendChild(li);
+    });
+    details.appendChild(ul);
+    listWrap.appendChild(details);
+  });
+  box.appendChild(listWrap);
+  if(parsed.fileCount > rendered){
+    box.appendChild(noteBox("清单太长，先显示前 " + rendered + " 个文件，还有 " +
+      (parsed.fileCount - rendered) + " 个没列出。下载整个压缩包后用解压软件看全部。"));
+  }
+}
+function isZipMagicEntry(entry){
+  return extOfName(entry.name) === "zip";
+}
+async function previewEntry(item, entry, seq){
+  if(item.depth >= 1 && (previewKind(entry.name) === "zip")){
+    showMsg("unlocked-msg",
+      "嵌套太深了，只展开一层。这个内层压缩包点右边单独下载，或下载整个压缩包后用解压软件打开。", "warn");
+    return;
+  }
+  var reason = entryPreviewBlockReason(entry);
+  if(reason){ showMsg("unlocked-msg", reason, "warn"); return; }
+  showMsg("unlocked-msg", "正在打开「" + stripBidi(entry.name) + "」…", "warn");
+  try {
+    var data = await openEntry(item, entry, false);
+    if(seq !== renderSeq){ data.fill(0); return; }
+    browseStack.push({name:entry.name, data:data, depth:item.depth + 1});
+    showMsg("unlocked-msg", "");
+    renderCurrent();
+  } catch(e){
+    showMsg("unlocked-msg", entryErrorText(e), "err");
+  }
+}
+async function downloadEntry(item, entry){
+  if(entry.encrypted || entry.zip64 || (entry.method !== 0 && entry.method !== 8)){
+    showMsg("unlocked-msg", entryPreviewBlockReason(entry) ||
+      "这个条目单独下载不了，下载整个压缩包后用解压软件打开。", "warn");
+    return;
+  }
+  if(entry.size > 256 * 1024 * 1024){
+    showMsg("unlocked-msg", "这个文件太大了，单独下载容易爆内存。下载整个压缩包后用解压软件提取。", "warn");
+    return;
+  }
+  showMsg("unlocked-msg", "正在提取「" + stripBidi(entry.name) + "」…", "warn");
+  try {
+    var data = await openEntry(item, entry, true);
+    downloadBlob(new Blob([data], {type:"application/octet-stream"}),
+      entry.name.split("/").pop());
+    showMsg("unlocked-msg", "已开始单独下载「" + stripBidi(entry.name.split("/").pop()) +
+      "」。下载的是没加密的副本，锁定不会删除它。", "ok");
+  } catch(e){
+    showMsg("unlocked-msg", entryErrorText(e), "err");
+  }
+}
+function entryErrorText(e){
+  var map = {
+    "zip-encrypted":"这个文件在压缩包里加密了。下载整个压缩包后用解压软件输密码打开。",
+    "zip64":"这是 Zip64 条目，第一版不支持。下载整个压缩包后用解压软件打开。",
+    "zip-method":"这个文件的压缩方式浏览器不支持。下载整个压缩包后用解压软件打开。",
+    "no-deflate":"这个浏览器不支持解压（DecompressionStream 不可用）。换 Chrome/Edge 打开本文件，或下载整个压缩包后解压。",
+    "zip-entry-too-large":"这个文件超过内嵌预览上限。单独下载或下载整个压缩包。",
+    "zip-budget":"这次浏览解压总量到上限了。点锁定重新解锁，或下载整个压缩包后看。",
+    "zip-bomb":"解压大小异常，已中止，为防压缩包炸弹。确认来源可信后下载整个压缩包用解压软件打开。"
+  };
+  return map[e && e.message] || "这个文件打开失败（可能损坏）。下载整个压缩包后用解压软件试试。";
+}
+async function renderCurrent(){
+  var seq = ++renderSeq;
+  clearPreview();
+  var box = $("preview");
+  var item = browseStack[browseStack.length - 1];
+  if(!item) return;
+  if(browseStack.length > 1){
+    var head = el("div", "browse-head");
+    var backBtn = el("button", "small", "✕ 关闭预览，返回清单");
+    backBtn.type = "button";
+    backBtn.addEventListener("click", function(){
+      var popped = browseStack.pop();
+      if(popped && popped.data) popped.data.fill(0);
+      showMsg("unlocked-msg", "");
+      renderCurrent();
+    });
+    head.appendChild(backBtn);
+    head.appendChild(el("span", "bname",
+      iconFor(item.name, false) + " " + stripBidi(item.name)));
+    head.appendChild(el("span", "binfo", fmtSize(item.data.length)));
+    var dlBtn = el("button", "small", "⬇ 下载这个文件");
+    dlBtn.type = "button";
+    dlBtn.addEventListener("click", function(){
+      downloadBlob(new Blob([item.data], {type:"application/octet-stream"}),
+        item.name.split("/").pop());
+    });
+    head.appendChild(dlBtn);
+    box.appendChild(head);
+  }
+  var kind = previewKind(item.name);
+  var ext = extOfName(item.name);
+  try {
+    if(kind === "zip" || (kind !== "docx" && kind !== "xlsx" && kind !== "pptx" &&
+        isZipMagic(item.data) && !DOWNLOAD_ONLY[ext])){
+      if(item.depth >= 2){
+        box.appendChild(noteBox("嵌套太深了，只展开一层。下载这个压缩包后用解压软件打开，里面的文件就能看了。"));
+        return;
+      }
+      renderZipList(box, item, seq);
+      return;
+    }
+    if(kind === "download-only"){
+      box.appendChild(noteBox(DOWNLOAD_ONLY[ext] + "点上方「下载」把文件存下来。"));
+      return;
+    }
+    if(kind === "image" || kind === "video" || kind === "audio" || kind === "pdf"){
+      var mediaEl;
+      if(kind === "image"){ mediaEl = el("img"); mediaEl.alt = stripBidi(item.name); }
+      else if(kind === "video"){ mediaEl = el("video"); mediaEl.controls = true; mediaEl.playsInline = true; }
+      else if(kind === "audio"){ mediaEl = el("audio"); mediaEl.controls = true; }
+      else { mediaEl = el("iframe"); mediaEl.title = stripBidi(item.name);
+        mediaEl.setAttribute("sandbox", ""); }
+      mediaEl.src = trackUrl(new Blob([item.data], {type:safeMime(item.name)}));
+      if(kind === "image"){
+        mediaEl.addEventListener("load", function(){
+          if(mediaEl.naturalWidth * mediaEl.naturalHeight > 100000000){
+            mediaEl.remove();
+            box.appendChild(noteBox("这张图像素太大，已跳过预览。下载后用相册打开。"));
+          }
+        });
+        mediaEl.addEventListener("error", function(){
+          box.appendChild(noteBox("这张图浏览器显示不了（可能是 HEIC 或已损坏）。下载后用相册打开。", "err"));
+        });
+        mediaEl.style.cursor = "zoom-in";
+        mediaEl.addEventListener("click", function(){
+          var big = mediaEl.style.maxHeight === "none";
+          mediaEl.style.maxHeight = big ? "68vh" : "none";
+          mediaEl.style.cursor = big ? "zoom-in" : "zoom-out";
+        });
+      }
+      if(kind === "video" || kind === "audio"){
+        mediaEl.addEventListener("error", function(){
+          box.appendChild(noteBox("这个" + (kind === "video" ? "视频" : "音频") +
+            "格式浏览器播不了。下载后用播放器打开。", "err"));
+        });
+      }
+      box.appendChild(mediaEl);
+      if(kind === "pdf")
+        box.appendChild(el("p", "hint", "PDF 预览。若这里是空白（安卓个别浏览器），下载后打开，或用 Chrome 打开本文件再试。"));
+      return;
+    }
+    if(kind === "csv"){
+      var csv = parseCsv(item.data);
+      var sheet = el("div", "sheet");
+      sheet.appendChild(makeTable(csv.rows));
+      box.appendChild(sheet);
+      if(csv.truncated)
+        box.appendChild(noteBox("这个 CSV 太大，只显示前 500 行 × 50 列。完整内容请下载。"));
+      return;
+    }
+    if(kind === "docx"){
+      var docx = await parseDocx(item.data, browseBudget);
+      if(seq !== renderSeq) return;
+      docx.warnings.forEach(function(w){ box.appendChild(noteBox(w)); });
+      var doc = el("div", "doc");
+      docx.blocks.forEach(function(block){
+        if(block.type === "table") doc.appendChild(makeTable(block.rows));
+        else doc.appendChild(el("p", null, block.text));
+      });
+      docx.images.forEach(function(image){ appendDocImage(doc, image); });
+      box.appendChild(doc);
+      box.appendChild(el("p", "hint", "Word 文档预览，排版可能与 Word 里略有不同。要看原样请下载后用 Word/WPS 打开。"));
+      if(docx.truncated) box.appendChild(noteBox("文档太长，只显示了前面部分。完整内容请下载。"));
+      return;
+    }
+    if(kind === "xlsx"){
+      var xlsx = await parseXlsx(item.data, browseBudget);
+      if(seq !== renderSeq) return;
+      xlsx.warnings.forEach(function(w){ box.appendChild(noteBox(w)); });
+      var sheetBox = el("div", "sheet");
+      xlsx.sheets.forEach(function(sh){
+        sheetBox.appendChild(el("h3", null, "📊 " + sh.name));
+        sheetBox.appendChild(makeTable(sh.rows));
+      });
+      box.appendChild(sheetBox);
+      box.appendChild(el("p", "hint", "Excel 预览共 " + xlsx.sheets.length +
+        " 张表，公式显示缓存结果（没有缓存时显示公式本身，不会重新计算）。要看原样请下载后打开。"));
+      if(xlsx.truncated) box.appendChild(noteBox("表格太大，只显示了前面部分。完整内容请下载。"));
+      return;
+    }
+    if(kind === "pptx"){
+      var pptx = await parsePptx(item.data, browseBudget);
+      if(seq !== renderSeq) return;
+      pptx.warnings.forEach(function(w){ box.appendChild(noteBox(w)); });
+      var deck = el("div", "doc");
+      pptx.slides.forEach(function(slide, idx){
+        var card = el("div", "slide");
+        card.appendChild(el("div", "sno", "第 " + (idx + 1) + " 页"));
+        slide.paras.forEach(function(text){ card.appendChild(el("p", null, text)); });
+        slide.images.forEach(function(image){ appendDocImage(card, image); });
+        deck.appendChild(card);
+      });
+      box.appendChild(deck);
+      box.appendChild(el("p", "hint", "演示文稿预览共 " + pptx.slides.length +
+        " 页，排版可能与 PowerPoint 里略有不同。要看原样请下载后打开。"));
+      if(pptx.truncated) box.appendChild(noteBox("演示太长，只显示了前面部分。完整内容请下载。"));
+      return;
+    }
+    if(kind === "text"){
+      var limit = 2 * 1024 * 1024;
+      var text = decodeTextBytes(item.data.subarray(0, Math.min(item.data.length, limit)));
+      var pre = el("pre", null, stripBidi(text) +
+        (item.data.length > limit ? "\n\n…（文件较大，只预览前 2 MB，完整内容请下载）" : ""));
+      box.appendChild(pre);
+      return;
+    }
+    box.appendChild(noteBox("这个格式（" + (ext ? "." + ext : "无扩展名") +
+      "）不能直接预览。点上方「下载」存下来，用对应软件打开。"));
+  } catch(e){
+    if(seq !== renderSeq) return;
+    var docKinds = {docx:"Word 文档", xlsx:"Excel 表格", pptx:"演示文稿"};
+    if(docKinds[kind]){
+      box.appendChild(noteBox("这个" + docKinds[kind] +
+        "解析不完整（" + entryErrorText(e) + "）下载后用 Office/WPS 打开看原样。", "err"));
+    } else {
+      box.appendChild(noteBox(entryErrorText(e), "err"));
+    }
+  }
+}
+function renderPreview(){
+  if(!decrypted) return;
+  browseStack.forEach(function(item){
+    if(!item.root && item.data) item.data.fill(0);
+  });
+  browseStack = [{name:decrypted.meta.name || "文件", data:decrypted.data,
+    depth:0, root:true}];
+  browseBudget = {remaining:512 * 1024 * 1024};
+  showMsg("unlocked-msg", "");
+  renderCurrent();
+}
+
+function cleanDownloadName(name){
+  var n = String(name || "download").split(/[\\/]/).pop()
+    .replace(/[\u0000-\u001f\u007f:*?"<>|]/g, "_")
+    .replace(/[. ]+$/, "").trim();
+  if(!n) n = "download";
+  if(/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(n)) n = "_" + n;
+  if(n.length > 180) n = n.slice(0, 180);
+  return n;
+}
+function downloadBlob(blob, name){
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = cleanDownloadName(name);
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+}
+function unlock(){
+  if(busy) return;
+  if(!cryptoReady()){
+    showMsg("unlock-msg", "当前浏览器环境不支持本地解密（crypto.subtle 不可用）。请把这个文件保存下来，用 Chrome / Edge / Firefox 直接打开，不要在微信等应用内浏览器里打开，也不要通过普通 http 网页打开。", "err");
+    return;
+  }
+  var pw = $("pw").value;
+  if(!pw){ showMsg("unlock-msg", "先输入密码。", "err"); $("pw").focus(); return; }
+  busy = true;
+  $("btn-unlock").disabled = true;
+  var bar = $("unlock-progress"); bar.style.display = "block"; bar.value = 0;
+  showMsg("unlock-msg", "正在本地解密…", "warn");
+  var bytes;
+  try { bytes = payloadToBytes($("tlock-payload").textContent); }
+  catch(e){
+    busy = false; $("btn-unlock").disabled = false; bar.style.display = "none";
+    showMsg("unlock-msg", "这个自解密文件已损坏（密文数据不完整），请重新获取一份完整的。", "err");
+    return;
+  }
+  decryptBytes(bytes, pw, function(p){ bar.value = p; }).then(function(result){
+    /* Expand in place on the first screen: status bar + file info +
+       download/preview/lock buttons + preview area appear below the
+       password row. Nothing navigates anywhere. */
+    decrypted = result;
+    $("pw").value = ""; $("pw").disabled = true;
+    $("btn-unlock").textContent = "🔓 已解锁（临时通行证）";
+    $("lock-icon").textContent = "🔓";
+    $("meta-name").textContent = result.meta.name || "(未命名文件)";
+    $("meta-info").textContent = fmtSize(result.data.length) + (result.meta.type ? " · " + result.meta.type : "");
+    $("unlocked-panel").classList.remove("hidden");
+    showMsg("unlock-msg", "");
+    showMsg("status-bar", "✅ 密码正确，已解锁（临时通行证）。就在本界面选择「仅预览」或「下载原文件」，点「锁定」恢复加密。", "ok");
+    showMsg("unlocked-msg", "");
+    $("unlocked-panel").scrollIntoView({behavior:"smooth", block:"nearest"});
+    renderPreview(); /* unlock = see content immediately, first screen */
+  }).catch(function(err){
+    var text;
+    if(err && err.message === "wrong-password")
+      text = "❌ 密码不对，或文件已损坏。检查大小写和输入法，再试一次。";
+    else if(err && err.message === "not-tlock")
+      text = "❌ 这个文件不是有效的 TLock 加密文件，可能已损坏。";
+    else
+      text = "❌ 解密失败，文件可能已损坏或不完整。";
+    showMsg("status-bar", text, "err");
+    showMsg("unlock-msg", "");
+    $("pw").select();
+  }).then(function(){
+    busy = false;
+    $("btn-unlock").disabled = !!decrypted; /* stays disabled until lock */
+    bar.style.display = "none";
+  });
+}
+function encryptAnother(){
+  if(busy) return;
+  if(!cryptoReady()){
+    showMsg("enc-msg", "当前浏览器环境不支持本地加密（crypto.subtle 不可用）。请用 Chrome / Edge / Firefox 直接打开这个文件再试。", "err");
+    return;
+  }
+  var file = $("enc-file").files && $("enc-file").files[0];
+  var pw = $("enc-pw").value, pw2 = $("enc-pw2").value;
+  if(!file){ showMsg("enc-msg", "先选择要加密的文件。", "err"); return; }
+  if(pw.length < 8){ showMsg("enc-msg", "密码至少 8 位。", "err"); return; }
+  if(pw !== pw2){ showMsg("enc-msg", "两次输入的密码不一样。", "err"); return; }
+  busy = true;
+  $("btn-encrypt").disabled = true;
+  var bar = $("enc-progress"); bar.style.display = "block"; bar.value = 0;
+  showMsg("enc-msg", file.size > 100 * 1024 * 1024
+    ? "文件较大，正在本地加密，浏览器可能需要较多内存，请稍等…"
+    : "正在本地加密…", "warn");
+  file.arrayBuffer().then(function(buf){
+    return encryptBytes(new Uint8Array(buf), pw,
+      {name:file.name, type:file.type, size:file.size, modified:file.lastModified},
+      function(p){ bar.value = p; });
+  }).then(function(tlockBytes){
+    var payload = bytesToPayload(tlockBytes);
+    var html = PRISTINE_HTML.replace(
+      /(<script[^>]*id="tlock-payload"[^>]*>)[\s\S]*?(<\/script>)/,
+      function(m, open, close){ return open + "\n" + payload + "\n" + close; });
+    if(html === PRISTINE_HTML) throw new Error("template-replace-failed");
+    downloadBlob(new Blob([html], {type:"text/html;charset=utf-8"}), "加密文件.html");
+    $("enc-pw").value = ""; $("enc-pw2").value = "";
+    showMsg("enc-msg", "✅ 已生成自解密文件并开始下载。先打开它试一次密码，确认能解锁再删原文件。", "ok");
+  }).catch(function(){
+    showMsg("enc-msg", "❌ 加密失败，文件可能太大导致浏览器内存不足，换小一点的文件或用 TLock 应用试试。", "err");
+  }).then(function(){
+    busy = false; $("btn-encrypt").disabled = false; bar.style.display = "none";
+  });
+}
+
+if(!cryptoReady()){
+  var warn = $("crypto-warn");
+  warn.textContent = "⚠️ 当前打开方式不支持本地解密（crypto.subtle 不可用，常见于应用内浏览器或普通 http 网页）。请把文件保存后用 Chrome / Edge / Firefox 直接打开（file:// 一般可用）。";
+  warn.className = "msg warn";
+}
+$("btn-unlock").addEventListener("click", unlock);
+$("pw").addEventListener("keydown", function(e){ if(e.key === "Enter") unlock(); });
+$("pw-toggle").addEventListener("click", function(){
+  var input = $("pw"), show = input.type === "password";
+  input.type = show ? "text" : "password";
+  $("pw-toggle").textContent = show ? "隐藏" : "显示";
+});
+$("btn-preview").addEventListener("click", renderPreview);
+$("btn-download").addEventListener("click", function(){
+  if(!decrypted) return;
+  downloadBlob(new Blob([decrypted.data], {type:"application/octet-stream"}),
+    decrypted.meta.name || "download");
+  var risky = ["exe","bat","cmd","ps1","msi","scr","com","vbs","js","jar","html","htm","svg"]
+    .indexOf(extOf(decrypted.meta.name)) >= 0;
+  showMsg("unlocked-msg", "已开始下载原文件。下载的是没加密的副本，锁定不会删除它，请妥善保管；加密文件本身仍是锁定状态。" +
+    (risky ? "注意：这是可执行/网页类文件，打开前确认来源可信。" : ""), risky ? "warn" : "ok");
+});
+$("btn-lock").addEventListener("click", function(){ lock(true); });
+$("btn-encrypt").addEventListener("click", encryptAnother);
+$("pw").value = ""; $("enc-pw").value = ""; $("enc-pw2").value = "";
+window.addEventListener("pagehide", function(){
+  clearBrowse();
+  if(decrypted && decrypted.data) decrypted.data.fill(0);
+  decrypted = null;
+  $("pw").value = ""; $("enc-pw").value = ""; $("enc-pw2").value = "";
+  $("unlocked-panel").classList.add("hidden");
+  $("meta-name").textContent = ""; $("meta-info").textContent = "";
+});
+window.addEventListener("pageshow", function(e){
+  if(e.persisted) lock(true);
+});
+</script>
+</body>
+</html>
